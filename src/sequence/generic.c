@@ -1,17 +1,16 @@
 #include "generic.h"
 
-#include <stdlib.h>
-#include <stdio.h>
+#include "core/definitions.h"
+#include "core/objects.h"
+#include "memory/types.h"
+#include "object/casting.h"
+#include "sequence/alloc.h"
+#include "sequence/array.h"
+#include "sequence/destructure.h"
+#include "sequence/list.h"
 
-#include "array.h"
-#include "destructure.h"
-#include "../core/input.h"
-#include "../core/memory.h"
-#include "../core/objects.h"
-#include "../main/memory-handling.h"
-#include "../object/alloc.h"
-#include "../object/casting.h"
-#include "../object/init.h"
+#include <stdio.h>
+#include <string.h>
 
 char is_sequence(object* seq) {
     switch (seq->type) {
@@ -33,8 +32,8 @@ char is_sequence_end(object* seq) {
     }
 }
 
-bytecount sequence_length(object* seq) {
-    bytecount result = 0;
+index_t sequence_length(object* seq) {
+    index_t result = 0;
     while (seq->type == type_list) {
         result++;
         seq = to_list(seq)->rest;
@@ -47,10 +46,111 @@ bytecount sequence_length(object* seq) {
     }
 }
 
-sequence_split alloc_sequence_split(memory_space* memory, definitions* def, object* seq) {
+index_t sequence_length_recursive(object* seq) {
+    index_t result = 0;
+    while (seq->type == type_list) {
+        list_type* list = to_list(seq);
+        result += sequence_length_recursive(list->first);
+        seq = list->rest;
+    }
+    switch (seq->type) {
+        case type_empty:
+            return result;
+        case type_array_link: {
+            array_link* link = to_array_link(seq);
+            object** data = array_link_data(seq);
+            for (index_t n = 0; n < link->length; n++) {
+                result += sequence_length_recursive(data[n]);
+            }
+            return result;
+        }
+        default:
+            return 1;
+    }
+}
+
+index_t sequence_length_recursive_shallow(object* seq) {
+    index_t result = 0;
+    while (seq->type == type_list) {
+        list_type* list = to_list(seq);
+        result += sequence_length(list->first);
+        seq = list->rest;
+    }
+    switch (seq->type) {
+        case type_empty:
+            return result;
+        case type_array_link: {
+            array_link* link = to_array_link(seq);
+            object** data = array_link_data(seq);
+            for (index_t n = 0; n < link->length; n++) {
+                result += sequence_length(data[n]);
+            }
+            return result;
+        }
+        default:
+            return 1;
+    }
+}
+
+static void copy_with_offset(object** target, index_t* offset, object** data, index_t count) {
+    memcpy(target+(*offset), data, count * sizeof(object*));
+    (*offset) += count;
+}
+
+void copy_from_sequence(object** target, index_t* offset, object* seq) {
+    while (seq->type == type_list) {
+        list_type* list = to_list(seq);
+        copy_from_sequence(target, offset, list->first);
+        seq = list->rest;
+    }
+    if (seq->type == type_array_link) {
+        array_link* link = to_array_link(seq);
+        object** data = array_link_data(seq);
+        copy_with_offset(target, offset, data, link->length);
+    }
+    return;
+}
+
+void copy_from_sequence_recursive(object** target, index_t* offset, object* seq) {
+    while (seq->type == type_list) {
+        list_type* list = to_list(seq);
+        copy_from_sequence_recursive(target, offset, list->first);
+        seq = list->rest;
+    }
+    switch (seq->type) {
+        case type_empty:
+            return;
+        case type_array_link: {
+            array_link* link = to_array_link(seq);
+            object** data = array_link_data(seq);
+            index_t first = 0;
+            index_t current = 0;
+            while (current < link->length) {
+                if (is_sequence(data[current])) {
+                    if (current > 0) {
+                        copy_with_offset(target, offset, data+first, current - first - 1);
+                    }
+                    copy_from_sequence_recursive(target, offset, data[current]);
+                    first = current + 1;
+                }
+                current++;
+            }
+            if (current > first) {
+                copy_with_offset(target, offset, data+first, current - first);
+            }
+            return;
+        }
+        default: {
+            copy_with_offset(target, offset, &seq, 1);
+            return;
+        }
+    }
+}
+
+sequence_split alloc_sequence_split(memory_space* memory, def* def, object* seq) {
     switch (seq->type) {
         case type_list: {
-            list* ls = to_list(seq);
+            list_type* ls = to_list(seq);
             sequence_split result = {ls->first, ls->rest};
             return result;
         }
@@ -63,56 +163,4 @@ sequence_split alloc_sequence_split(memory_space* memory, definitions* def, obje
             return result;
         }
     }
-}
-
-static object* is_empty_proc(proc_input* input) {
-    object* a;
-    destructure_1(input->args, &a);
-
-    return alloc_continuation_call(input->stack, input->cont, boolean_obj(input->def, is_sequence_end(a)));
-}
-
-static object* link_proc(proc_input* input) {
-    object* a;
-    object* b;
-    destructure_2(input->args, &a, &b);
-
-    return alloc_continuation_call(input->stack, input->cont, alloc_list(input->stack, a, b));
-}
-
-static object* reverse_to_array_proc(proc_input* input) {
-    object* seq;
-    destructure_1(input->args, &seq);
-
-    bytecount length = sequence_length(seq);
-    if (length == 0) {
-        return alloc_continuation_call(input->stack, input->cont, empty_obj(input->def));
-    }
-    else {
-        object* internal = alloc_array_internal_with_value(input->stack, length, nothing_obj(input->def));
-        object** data = array_internal_data(internal);
-
-        memory_space space = empty_memory_space();
-        unsigned long max_size = sizeof(array_link);
-        init_memory_space_manual(&space, location_none, max_size, alloca(max_size));
-
-        bytecount n = length;
-        while (!is_sequence_end(seq)) {
-            space.used = 0;
-            sequence_split split = alloc_sequence_split(&space, input->def, seq);
-            data[n-1] = split.first;
-            seq = split.rest;
-            n -= 1;
-        }
-
-        object* link = alloc_array_link(input->stack, 0, length, internal);
-        return alloc_continuation_call(input->stack, input->cont, link);
-    }
-}
-
-void init_sequence_objects(sequence_objects* result) {
-    init_object(location_static, type_empty, &result->empty);
-    init_primitive_function_and_procedure(location_static, is_empty_proc, &result->is_empty);
-    init_primitive_function_and_procedure(location_static, link_proc, &result->link);
-    init_primitive_procedure(location_static, reverse_to_array_proc, &result->reverse_to_array);
 }

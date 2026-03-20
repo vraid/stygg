@@ -1,28 +1,31 @@
 #include "loop.h"
 
-#include "memory-handling.h"
-#include "../core/definitions.h"
-#include "../core/input.h"
-#include "../core/memory.h"
-#include "../core/objects.h"
-#include "../data/primitives.h"
-#include "../data/strings.h"
-#include "../object/alloc.h"
-#include "../object/casting.h"
-#include "../sequence/array.h"
-#include "../util/misc.h"
+#include "core/definitions.h"
+#include "core/objects.h"
+#include "core/typedef.h"
+#include "data/primitives.h"
+#include "data/strings.h"
+#include "memory/handling.h"
+#include "memory/types.h"
+#include "memory/util.h"
+#include "object/alloc.h"
+#include "object/casting.h"
+#include "sequence/alloc.h"
+#include "sequence/destructure.h"
+#include "sequence/array.h"
 
-int main_loop(memory* memory, definitions* definitions, object** rootptr) {
+return_code main_loop(memory* mem, def* def, object** rootptr) {
     object* root = *rootptr;
-    object* mutations = empty_obj(definitions);
-    object** mutationptr = &mutations;
     while (1) {
-        memory_size required_memory = {512, 0};
+        memory_size required_memory = default_memory_req(def);
         switch (root->type) {
             case type_continuation_call: {
                 break;
             }
             case type_proc_call: {
+                proc_call* call = to_proc_call(root);
+                memory_req_signature* memory_req = to_primitive_proc(call->proc)->memory_req;
+                required_memory = memory_req(mem, def, call->arguments);
                 break;
             }
             default:
@@ -30,16 +33,16 @@ int main_loop(memory* memory, definitions* definitions, object** rootptr) {
         }
 
         *rootptr = root;
-        bytecount gc_heap_req = bytecount_max(required_memory.heap, memory->resize_limit_hit ? memory->stack->used : 0);
-        bytecount remaining_heap = remaining_memory(memory->heap);
-        char clear_stack = remaining_memory(memory->stack) < required_memory.stack;
-        char clear_heap = remaining_heap < bytecount_max(gc_heap_req, memory->stack->used + required_memory.stack);
+        bytecount gc_heap_req = bytecount_max(required_memory.heap, mem->resize_limit_hit ? mem->stack->used : 0);
+        bytecount remaining_heap = remaining_memory(mem->heap);
+        char clear_stack = remaining_memory(mem->stack) < required_memory.stack;
+        char clear_heap = remaining_heap < bytecount_max(gc_heap_req, mem->stack->used + required_memory.stack);
         if (clear_heap) {
-            memory_size gc_req = {required_memory.stack, gc_heap_req};
-            move_living_objects(memory, rootptr, mutationptr, gc_req, location_heap);
+            memory_size gc_req = {required_memory.stack, gc_heap_req, 0};
+            move_living_objects(mem, rootptr, gc_req, loc_heap);
         }
         else if (clear_stack) {
-            move_living_objects(memory, rootptr, mutationptr , required_memory, location_stack);
+            move_living_objects(mem, rootptr , required_memory, loc_stack);
         }
         root = *rootptr;
 
@@ -53,31 +56,31 @@ int main_loop(memory* memory, definitions* definitions, object** rootptr) {
                 else {
                     object* value = call->value;
                     proc_call* proc_call = to_proc_call(cont->call);
-                    object* args = alloc_list(memory->stack, value, proc_call->arguments);
-                    root = alloc_proc_call(memory->stack, proc_call->proc, args, proc_call->continuation);
+                    object* args = alloc_list(mem->stack, value, proc_call->arguments);
+                    root = alloc_proc_call(mem->stack, proc_call->proc, args, proc_call->continuation);
                 }
                 break;
             }
             case type_proc_call: {
                 proc_call* call = to_proc_call(root);
-                proc_input input = {definitions, memory->stack, mutationptr, call->arguments, call->continuation};
-                root = (primitive_proc(call->proc))(&input);
+                root = (primitive_proc_proc(call->proc))(mem, def, call->arguments, call->continuation);
                 break;
             }
             case type_error: {
-                object* terminate = alloc_proc_call(memory->stack, terminate_obj(definitions), alloc_array_1(memory->stack, alloc_terminate(memory->stack, 1)), nothing_obj(definitions));
-                object* terminate_cont = alloc_discarding_continuation(memory->stack, terminate);
-                root = alloc_proc_call(memory->stack, print_obj(definitions), alloc_array_2(memory->stack, root, stdout_obj(definitions)), terminate_cont);
+                object* terminate = alloc_proc_call(mem->stack, terminate_obj(def), alloc_seq_1(mem->stack, def, alloc_terminate(mem->stack, 1, root)), nothing_obj(def));
+                object* terminate_cont = alloc_discarding_continuation(mem->stack, terminate);
+                root = alloc_proc_call(mem->stack, print_obj(def), alloc_seq_2(mem->stack, def, root, stdout_obj(def)), terminate_cont);
                 break;
             }
             case type_terminate: {
-                return to_terminate(root)->return_code;
+                terminate* terminate = to_terminate(root);
+                *rootptr = terminate->value;
+                return terminate->return_code;
             }
             default: {
-                fprintf(stdout, "unknown type in main loop: %s\n", type_name(root->type));
-                return 2;
+                return return_code_none;
             }
         }
     }
-    return 0;
+    return return_code_none;
 }

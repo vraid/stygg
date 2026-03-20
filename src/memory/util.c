@@ -1,10 +1,6 @@
-#include "misc.h"
+#include "util.h"
 
-#include "../core/memory.h"
-
-void suppress_warning(void* unused) {
-    unused = unused;
-}
+#include "core/typedef.h"
 
 bytecount bytecount_min(bytecount a, bytecount b) {
     return (a < b) ? a : b;
@@ -12,4 +8,8 @@ bytecount bytecount_min(bytecount a, bytecount b) {
 
 bytecount bytecount_max(bytecount a, bytecount b) {
     return (a < b) ? b : a;
+}
+
+char is_heap_alloc(memory_size* mem) {
+    return mem->heap > 0;
 }

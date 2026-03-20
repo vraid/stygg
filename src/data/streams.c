@@ -1,18 +1,18 @@
 #include "streams.h"
 
-#include <stdio.h>
+#include "data/strings.h"
+#include "core/definitions.h"
+#include "core/objects.h"
+#include "core/types.h"
+#include "object/casting.h"
 
-#include "../core/definitions.h"
-#include "../core/objects.h"
-#include "../core/types.h"
-#include "../object/casting.h"
-#include "strings.h"
+#include <stdio.h>
 
 FILE* file_stream_file(object* obj) {
     return to_file_stream(obj)->file;
 }
 
-bytecount file_stream_position(object* obj) {
+size_t file_stream_position(object* obj) {
 	return to_file_stream(obj)->position;
 }
 
@@ -24,7 +24,7 @@ object* string_stream_string(object* obj) {
 	return to_string_stream(obj)->string;
 }
 
-bytecount string_stream_position(object* obj) {
+size_t string_stream_position(object* obj) {
 	return to_string_stream(obj)->position;
 }
 
@@ -41,7 +41,7 @@ void file_stream_unget_input(file_stream* obj) {
 }
 
 int string_stream_get_input(string_stream* obj) {
-	bytecount n = obj->position;
+	size_t n = obj->position;
 	object* str = obj->string;
 	obj->position += 1;
 	char stream_end = (n >= string_length(str));

@@ -1,25 +1,28 @@
 #ifndef GUARD_OBJECT_CASTING
 #define GUARD_OBJECT_CASTING
 
-#include "../core/objects.h"
-#include "../core/types.h"
+#include "core/objects.h"
+#include "core/types.h"
 
-syntax* to_syntax(object* obj);
-read_type* to_read_type(object* obj);
+expression* to_expression(object* obj);
 read_entry* to_read_entry(object* obj);
 read_table* to_read_table(object* obj);
 boolean* to_boolean(object* obj);
-string* to_string(object* obj);
-symbol* to_symbol(object* obj);
-list* to_list(object* obj);
+string_type* to_string(object* obj);
+symbol_type* to_symbol(object* obj);
+index_type* to_index(object* obj);
+list_type* to_list(object* obj);
 array_internal* to_array_internal(object* obj);
 array_link* to_array_link(object* obj);
 array_element* to_array_element(object* obj);
+set_type* to_set(object* obj);
 binding* to_binding(object* obj);
 environment* to_environment(object* obj);
-primitive_procedure* to_primitiv_procedure(object* obj);
+environment_position* to_environment_position(object* obj);
+primitive_proc* to_primitive_proc(object* obj);
 primitive_function* to_primitive_function(object* obj);
 primitive_syntax* to_primitive_syntax(object* obj);
+transform_table* to_transform_table(object* obj);
 proc_call* to_proc_call(object* obj);
 continuation* to_continuation(object* obj);
 continuation_call* to_continuation_call(object* obj);

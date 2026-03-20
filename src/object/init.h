@@ -1,56 +1,46 @@
 #ifndef GUARD_OBJECT_INIT
 #define GUARD_OBJECT_INIT
 
-#include "../core/memory.h"
-#include "../core/objects.h"
-#include "../core/types.h"
+#include "core/objects.h"
+#include "core/types.h"
+#include "memory/types.h"
 
-void init_object(object_location location, object_type type, object* obj);
-void init_syntax(object_location location, object* read_type, object* value, syntax* obj);
-void init_read_type(
-    object_location location, 
-    char atomic,
-    char opening_bracket,
-    char closing_bracket,
-    object* opening_string,
-    object* closing_string,
-    object* eval,
-    read_type* obj);
-void init_read_entry(object_location location, char atomic, object* name, object* procedure, read_entry* obj);
-void init_read_table(
-    object_location location, 
-    object* whitespace,
-    object* bracket_types,
-    object* opening_brackets,
-    object* closing_brackets,
-    char key,
-    object* entries,
-    read_table* obj);
-void init_boolean(object_location location, char value, boolean* obj);
-void init_string_base(object_location location, bytecount length, string* obj);
-void init_string_data(bytecount position, bytecount length, char* value, string* obj);
-void init_string(object_location location, bytecount length, char* value, string* obj);
-void init_symbol(object_location location, char unique, object* name, symbol* obj);
-void init_empty(object_location location, empty* obj);
-void init_array_internal(object_location location, bytecount length, object** values, array_internal* obj);
-void init_array_internal_with_value(object_location location, bytecount length, object* value, array_internal* obj);
-void init_array_link(object_location location, bytecount start, bytecount length, object* array, array_link* obj);
-void init_array_element(object_location location, bytecount index, object* array, array_element* obj);
-void init_list(object_location location, object* first, object* rest, list* obj);
-void init_binding(object_location location, object* name, object* value, binding* obj);
-void init_environment(object_location location, object* bindings, environment* obj);
-void init_primitive_procedure(object_location location, procedure_signature* proc, primitive_procedure* obj);
-void init_primitive_function(object_location location, object* proc, primitive_function* obj);
-void init_primitive_syntax(object_location location, object* proc, primitive_syntax* obj);
-void init_primitive_syntax_and_procedure(object_location location, procedure_signature* proc, syntax_struct* obj);
-void init_primitive_function_and_procedure(object_location location, procedure_signature* proc, function_struct* obj);
-void init_proc_call(object_location location, object* proc, object* arguments, object* continuation, proc_call* obj);
-void init_continuation(object_location location, char discarding, object* call, continuation* obj);
-void init_continuation_call(object_location location, object* continuation, object* value, continuation_call* obj);
-void init_error(object_location location, object* continuation, object* message, error* obj);
-void init_function(object_location location, object* environment, object* parameters, object* body, function* obj);
-void init_file_stream(object_location location, FILE* file, file_stream* obj);
-void init_string_stream(object_location location, object* string, string_stream* obj);
-void init_terminate(object_location location, int return_code, terminate* obj);
+void init_object(object_loc loc, object_type type, object* obj);
+void init_expression(object_loc loc, bracket_type brackets, syntax_type syntax, object* value, expression* obj);
+void init_read_entry(object_loc loc, char atomic, object* name, object* procedure, read_entry* obj);
+void init_read_table(object_loc loc, object* entries, read_table* obj);
+void init_boolean(object_loc loc, char value, boolean* obj);
+void init_string_base(object_loc loc, index_t length, string_type* obj);
+void init_string_data(index_t position, index_t length, char* value, string_type* obj);
+void init_string(object_loc loc, index_t length, char* value, string_type* obj);
+void init_symbol(object_loc loc, char unique, object* name, symbol_type* obj);
+void init_index(object_loc loc, index_t value, index_type* obj);
+void init_empty(object_loc loc, empty_type* obj);
+void init_array_internal(object_loc loc, index_t length, object** values, array_internal* obj);
+void init_array_internal_with_value(object_loc loc, index_t length, object* value, array_internal* obj);
+void init_array_link(object_loc loc, index_t start, index_t length, object* array, array_link* obj);
+void init_array_element(object_loc loc, index_t index, object* array, array_element* obj);
+void init_list(object_loc loc, object* first, object* rest, list_type* obj);
+void init_set(object_loc loc, object* array, set_type* obj);
+void init_binding(object_loc loc, object* name, object* value, binding* obj);
+void init_environment(object_loc loc, object* bindings, environment* obj);
+void init_environment_position(object_loc loc, int index, environment_position* obj);
+void init_primitive_proc(object_loc loc, procedure_signature* proc, primitive_proc* obj);
+void init_primitive_proc_with_memory_req(
+    object_loc loc,
+    procedure_signature* proc,
+    memory_req_signature* memory_req,
+    primitive_proc* obj);
+void init_primitive_function(object_loc loc, object* proc, primitive_function* obj);
+void init_primitive_syntax(object_loc loc, syntax_type type, primitive_syntax* obj);
+void init_transform_table(object_loc loc, phase_type phase, transform_table* obj);
+void init_proc_call(object_loc loc, object* proc, object* arguments, object* continuation, proc_call* obj);
+void init_continuation(object_loc loc, char discarding, object* call, continuation* obj);
+void init_continuation_call(object_loc loc, object* continuation, object* value, continuation_call* obj);
+void init_error(object_loc loc, object* continuation, object* message, error* obj);
+void init_function(object_loc loc, object* environment, object* parameters, object* body, function* obj);
+void init_file_stream(object_loc loc, FILE* file, file_stream* obj);
+void init_string_stream(object_loc loc, object* string, string_stream* obj);
+void init_terminate(object_loc loc, return_code return_code, object* value, terminate* obj);
 
 #endif

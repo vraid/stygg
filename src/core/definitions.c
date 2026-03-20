@@ -1,102 +1,233 @@
 #include "definitions.h"
-#include "objects.h"
 
-static char* type_names[type_count] = {
-    "void",
-    "syntax",
-    "read-type",
-    "read-entry",
-    "read-table",
-    "boolean",
-    "string",
-    "symbol",
-    "empty",
-    "list",
-    "array-internal",
-    "array-link",
-    "array-element",
-    "binding",
-    "environment",
-    "primitive-procedure",
-    "primitive-function",
-    "primitive-syntax",
-    "proc-call",
-    "continuation",
-    "continuation-call",
-    "error",
-    "function",
-    "file-stream",
-    "string-stream",
-    "terminate"};
+#include "core/objects.h"
+#include "expressions/tag.h"
+#include "expressions/traversal.h"
+#include "io/print.h"
+#include "io/read.h"
+#include "main/repl.h"
+#include "logic/ordering.h"
+#include "object/init.h"
+#include "primitives/common.h"
+#include "primitives/sequences.h"
+#include "primitives/sets.h"
+#include "primitives/sorting.h"
+#include "sequence/generic.h"
+#include "syntax/application.h"
+#include "syntax/array.h"
+#include "syntax/boolean.h"
+#include "syntax/common.h"
+#include "syntax/conditional.h"
+#include "syntax/internal.h"
+
+char* type_names[type_count];
+char* syntax_names[syntax_count];
+char* phase_names[phase_count];
 
 char* type_name(object_type type) { return type_names[type]; }
+char* syntax_name(syntax_type type) { return syntax_names[type]; }
+char* phase_name(phase_type type) { return phase_names[type]; }
 
-object* nothing_obj(definitions* def) { return &def->nothing; }
+static char bracket_opening_chars[bracket_count] = {'\0', '(', '[', '{'};
+static char bracket_closing_chars[bracket_count] = {'\0', ')', ']', '}'};
 
-object* false_obj(definitions* def) { return (object*)&def->boolean.false; }
-object* true_obj(definitions* def) { return (object*)&def->boolean.true; }
-object* boolean_obj(definitions* def, char value) { return value ? true_obj(def) : false_obj(def); }
-object* is_false_obj(definitions* def) { return (object*)&def->boolean.is_true.function; }
-object* is_true_obj(definitions* def) { return (object*)&def->boolean.is_false.function; }
-object* syntax_and_obj(definitions* def) { return (object*)&def->boolean.and_syntax.syntax; }
-object* and_element_obj(definitions* def) { return (object*)&def->boolean.and_element; }
-object* syntax_or_obj(definitions* def) { return (object*)&def->boolean.or_syntax.syntax; }
-object* or_element_obj(definitions* def) { return (object*)&def->boolean.or_element; }
+char bracket_opening_char(bracket_type type) { return bracket_opening_chars[type]; }
+char bracket_closing_char(bracket_type type) { return bracket_closing_chars[type]; }
 
-object* if_return_obj(definitions* def) { return (object*)&def->conditional.if_return; }
-object* syntax_if_obj(definitions* def) { return (object*)&def->conditional.if_syntax.syntax; }
+bytecount default_stack_req(def* def) { return def->default_stack_req; }
+memory_size default_memory_req(def* def) { return def->default_memory_req; }
 
-object* empty_obj(definitions* def) { return &def->sequence.empty; }
-object* is_empty_obj(definitions* def) { return (object*)&def->sequence.is_empty.function; }
-object* link_obj(definitions* def) { return (object*)&def->sequence.link.function; }
-object* reverse_to_array_obj(definitions* def) { return (object*)&def->sequence.reverse_to_array; }
+object* nothing_obj(def* def) { return &def->nothing; }
+object* empty_obj(def* def) { return (object*)&def->empty; }
 
-object* util_identity_obj(definitions* def) { return (object*)&def->util.identity; }
+logical_type object_type_logical_type(def* def, object_type type) { return def->logical_types[type]; }
+compare_func* comparison_func(def* def, logical_type type) { return def->ordering.comparison[type]; }
 
-object* is_equivalent_obj(definitions* def) { return (object*)&def->equivalence.is_equivalent.function; }
-object* equivalence_obj(definitions* def) { return (object*)&def->equivalence.equivalence; }
-object* equivalence_by_type_obj(definitions* def, object_type type) { return (object*)&def->equivalence.by_type[type]; }
-object* array_element_equivalence_obj(definitions* def) { return (object*)&def->equivalence.array_element; }
+object* syntax_obj(def* def, syntax_type type) { return (object*)&def->syntax[type]; }
+object* syntax_transform_obj(def* def, phase_type phase, syntax_type type) { return (object*)&def->transforms[phase].syntax[type]; }
+object* transform_table_obj(def* def, phase_type phase) { return (object*)&def->transforms[phase].table; }
 
-object* eval_obj(definitions* def) { return (object*)&def->eval.eval; }
-object* eval_any_obj(definitions* def) { return (object*)&def->eval.eval_any; }
-object* reject_syntax_obj(definitions* def) { return (object*)&def->eval.reject_syntax; }
-object* eval_syntax_atom_obj(definitions* def) { return (object*)&def->eval.syntax_atom; }
-object* eval_syntax_list_obj(definitions* def) { return (object*)&def->eval.syntax_list; }
-object* eval_syntax_list_initial_dispatch_obj(definitions* def) { return (object*)&def->eval.syntax_list_initial_dispatch; }
-object* eval_sequence_obj(definitions* def) { return (object*)&def->eval.sequence; }
-object* eval_sequence_element_obj(definitions* def) { return (object*)&def->eval.sequence_element; }
-object* eval_by_type_obj(definitions* def, object_type type) { return (object*)&def->eval.by_type[type]; }
-object* eval_syntax_by_type_obj(definitions* def, object_type type) { return (object*)&def->eval.syntax_by_type[type]; }
-object* eval_syntax_list_initial_by_type(definitions* def, object_type type) { return (object*)&def->eval.syntax_list_initial_by_type[type]; }
+object* false_obj(def* def) { return (object*)&def->boolean.false; }
+object* true_obj(def* def) { return (object*)&def->boolean.true; }
+object* boolean_obj(def* def, char value) { return value ? true_obj(def) : false_obj(def); }
+object* is_false_obj(def* def) { return (object*)&def->boolean.is_true; }
+object* is_true_obj(def* def) { return (object*)&def->boolean.is_false; }
+object* and_element_obj(def* def) { return (object*)&def->boolean.and_element; }
+object* or_element_obj(def* def) { return (object*)&def->boolean.or_element; }
 
-object* stdout_obj(definitions* def) { return (object*)&def->print.stdout; }
-object* print_obj(definitions* def) { return (object*)&def->print.print; }
-object* print_string_obj(definitions* def) { return (object*)&def->print.string; }
-object* print_by_type_obj(definitions* def, object_type type) { return (object*)&def->print.by_type[type]; }
-object* print_syntax_by_type_obj(definitions* def, object_type type) { return (object*)&def->print.syntax_by_type[type]; }
-object* print_sequence_obj(definitions* def) { return (object*)&def->print.sequence; }
-object* print_sequence_element_obj(definitions* def) { return (object*)&def->print.sequence_element; }
+object* if_return_obj(def* def) { return (object*)&def->conditional.if_return; }
 
-object* stdin_obj(definitions* def) { return (object*)&def->read.stdin; }
-object* read_atomic_type_obj(definitions* def) { return (object*)&def->read.atomic_type; }
-object* read_obj(definitions* def) { return (object*)&def->read.read; }
-object* read_value_obj(definitions* def) { return (object*)&def->read.value; }
-object* read_string_obj(definitions* def) { return (object*)&def->read.string; }
-object* read_nonstring_obj(definitions* def) { return (object*)&def->read.nonstring; }
-object* read_number_obj(definitions* def) { return (object*)&def->read.number; }
-object* read_list_obj(definitions* def) { return (object*)&def->read.list; }
-object* read_list_start_obj(definitions* def) { return (object*)&def->read.list_start; }
-object* read_hashed_obj(definitions* def) { return (object*)&def->read.hashed; }
-object* read_atom_type_obj(definitions* def) { return (object*)&def->read.atom_type; }
-object* read_list_type_obj(definitions* def) { return (object*)&def->read.list_type; }
-object* make_syntax_obj(definitions* def) { return (object*)&def->read.make_syntax; }
-object* assert_is_list_obj(definitions* def) { return (object*)&def->read.assert_is_list; }
-object* read_false_obj(definitions* def) { return (object*)&def->read.read_false; }
-object* read_true_obj(definitions* def) { return (object*)&def->read.read_true; }
+object* apply_call_obj(def* def) { return (object*)&def->application.apply_call; }
 
-object* repl_loop_obj(definitions* def) { return (object*)&def->repl.loop; }
-object* repl_read_obj(definitions* def) { return (object*)&def->repl.read; }
-object* repl_eval_obj(definitions* def) { return (object*)&def->repl.eval; }
-object* repl_print_obj(definitions* def) { return (object*)&def->repl.print; }
-object* terminate_obj(definitions* def) { return (object*)&def->repl.terminate; }
+object* traverse_expression_obj(def* def) { return (object*)&def->traverse.expression; }
+object* traverse_accept_any_obj(def* def) { return (object*)&def->traverse.accept_any; }
+object* traverse_reject_syntax_obj(def* def) { return (object*)&def->traverse.reject_syntax; }
+object* traverse_make_syntax_obj(def* def) { return (object*)&def->traverse.make_syntax; }
+object* traverse_sequence_obj(def* def) { return (object*)&def->traverse.sequence; }
+object* traverse_sequence_element_obj(def* def) { return (object*)&def->traverse.sequence_element; }
+
+object* tag_by_type_obj(def* def, object_type type) { return (object*)&def->tag.by_type[type]; }
+object* tag_list_by_bracket_type_obj(def* def, bracket_type type) { return (object*)&def->tag.list_by_bracket_type[type]; }
+object* tag_list_initial_obj(def* def) { return (object*)&def->tag.list_initial; }
+
+object* is_empty_obj(def* def) { return (object*)&def->primitives.sequence.is_empty; }
+object* link_obj(def* def) { return (object*)&def->primitives.sequence.link; }
+object* sequence_length_obj(def* def) { return (object*)&def->primitives.sequence.length; }
+object* sequence_length_recursive_obj(def* def) { return (object*)&def->primitives.sequence.length_recursive; }
+object* sequence_length_recursive_shallow_obj(def* def) { return (object*)&def->primitives.sequence.length_recursive_shallow; }
+object* perform_array_copy_obj(def* def) { return (object*)&def->primitives.sequence.perform_array_copy; }
+object* copy_to_array_obj(def* def) { return (object*)&def->primitives.sequence.copy_to_array; }
+object* to_array_obj(def* def) { return (object*)&def->primitives.sequence.to_array; }
+object* perform_join_obj(def* def) { return (object*)&def->primitives.sequence.perform_join; }
+object* join_obj(def* def) { return (object*)&def->primitives.sequence.join; }
+object* perform_flatten_obj(def* def) { return (object*)&def->primitives.sequence.perform_flatten; }
+object* flatten_obj(def* def) { return (object*)&def->primitives.sequence.flatten; }
+object* perform_reverse_to_array_obj(def* def) { return (object*)&def->primitives.sequence.perform_reverse_to_array; }
+object* reverse_to_array_obj(def* def) { return (object*)&def->primitives.sequence.reverse_to_array; }
+object* primitive_join_obj(def* def) { return (object*)&def->primitives.sequence.join; }
+
+object* identity_obj(def* def) { return (object*)&def->primitives.common.identity; }
+object* sort_mutate_obj(def* def) { return (object*)&def->primitives.sorting.sort_mutate; }
+object* primitive_sort_obj(def* def) { return (object*)&def->primitives.sorting.sort; }
+
+object* stdout_obj(def* def) { return (object*)&def->print.stdout; }
+object* bracket_opening_obj(def* def, bracket_type type) { return (object*)&def->print.opening_bracket[type]; }
+object* bracket_closing_obj(def* def, bracket_type type) { return (object*)&def->print.closing_bracket[type]; }
+object* print_obj(def* def) { return (object*)&def->print.print; }
+object* print_type_obj(def* def) { return (object*)&def->print.print_type; }
+object* print_with_type_obj(def* def) { return (object*)&def->print.print_with_type; }
+object* print_string_obj(def* def) { return (object*)&def->print.string; }
+object* print_by_type_obj(def* def, object_type type) { return (object*)&def->print.by_type[type]; }
+object* print_expression_by_type_obj(def* def, object_type type) { return (object*)&def->print.syntax_by_type[type]; }
+object* print_sequence_obj(def* def) { return (object*)&def->print.sequence; }
+object* print_sequence_element_obj(def* def) { return (object*)&def->print.sequence_element; }
+
+object* stdin_obj(def* def) { return (object*)&def->read.stdin; }
+object* read_obj(def* def) { return (object*)&def->read.read; }
+object* read_value_obj(def* def) { return (object*)&def->read.value; }
+object* read_string_obj(def* def) { return (object*)&def->read.string; }
+object* read_nonstring_obj(def* def) { return (object*)&def->read.nonstring; }
+object* read_number_obj(def* def) { return (object*)&def->read.number; }
+object* read_list_obj(def* def) { return (object*)&def->read.list; }
+object* read_list_start_obj(def* def) { return (object*)&def->read.list_start; }
+object* read_hashed_obj(def* def) { return (object*)&def->read.hashed; }
+object* read_atom_type_obj(def* def) { return (object*)&def->read.atom_type; }
+object* read_list_type_obj(def* def) { return (object*)&def->read.list_type; }
+object* make_expression_obj(def* def) { return (object*)&def->read.make_expression; }
+object* assert_is_list_obj(def* def) { return (object*)&def->read.assert_is_list; }
+object* read_false_obj(def* def) { return (object*)&def->read.read_false; }
+object* read_true_obj(def* def) { return (object*)&def->read.read_true; }
+
+object* repl_loop_obj(def* def) { return (object*)&def->repl.loop; }
+object* repl_read_obj(def* def) { return (object*)&def->repl.read; }
+object* repl_eval_obj(def* def) { return (object*)&def->repl.eval; }
+object* repl_print_obj(def* def) { return (object*)&def->repl.print; }
+object* terminate_obj(def* def) { return (object*)&def->repl.terminate; }
+object* return_obj(def* def) { return (object*)&def->repl.ret; }
+
+static void init_type_names() {
+    for (object_type type = 0; type < type_count; type++) {
+        type_names[type] = "unknown";
+    }
+    type_names[type_none] = "void";
+    type_names[type_array_element] = "array-element";
+    type_names[type_array_internal] = "array-internal";
+    type_names[type_array_link] = "array-link";
+    type_names[type_binding] = "binding";
+    type_names[type_boolean] = "boolean";
+    type_names[type_continuation] = "continuation";
+    type_names[type_continuation_call] = "continuation-call";
+    type_names[type_empty] = "empty-sequence";
+    type_names[type_environment] = "environment";
+    type_names[type_environment_position] = "environment-position";
+    type_names[type_error] = "error";
+    type_names[type_expression] = "expression";
+    type_names[type_file_stream] = "file-stream";
+    type_names[type_function] = "function";
+    type_names[type_list] = "list";
+    type_names[type_primitive_function] = "primitive-function";
+    type_names[type_primitive_proc] = "primitive-procedure";
+    type_names[type_primitive_syntax] = "primitive-syntax";
+    type_names[type_proc_call] = "procedure-call";
+    type_names[type_read_entry] = "read-entry";
+    type_names[type_read_table] = "read-table";
+    type_names[type_string] = "string";
+    type_names[type_string_stream] = "string-stream";
+    type_names[type_symbol] = "symbol";
+    type_names[type_terminate] = "terminate";
+    type_names[type_transform_table] = "transform-table";
+}
+
+static void init_logical_types(logical_type* types) {
+    for (object_type type = 0; type < type_count; type++) {
+        types[type] = logical_type_none;
+    }
+    types[type_boolean] = logical_type_boolean;
+    types[type_string] = logical_type_string;
+    types[type_symbol] = logical_type_symbol;
+    types[type_empty] = logical_type_sequence;
+    types[type_list] = logical_type_sequence;
+    types[type_array_link] = logical_type_sequence;
+    types[type_set] = logical_type_set;
+}
+
+static void init_syntax_names() {
+	for (syntax_type type = 0; type < syntax_count; type++) {
+		syntax_names[type] = "";
+	}
+	syntax_names[syntax_and] = "and";
+	syntax_names[syntax_apply] = "apply";
+	syntax_names[syntax_array] = "array";
+	syntax_names[syntax_if] = "if";
+	syntax_names[syntax_lambda] = "lambda";
+	syntax_names[syntax_let] = "let";
+	syntax_names[syntax_list] = "list";
+	syntax_names[syntax_or] = "or";
+}
+
+static void init_phase_names() {
+	for (phase_type phase = 0; phase < phase_count; phase++) {
+		phase_names[phase] = "";
+	}
+	phase_names[phase_eval] = "eval";
+	phase_names[phase_none] = "none";
+	phase_names[phase_tag] = "tag";
+	phase_names[phase_typecheck] = "typecheck";
+	phase_names[phase_validate] = "validate";
+}
+
+void init_definitions(def* def) {
+    def->default_stack_req = 512;
+    memory_size memory_req = {def->default_stack_req, 0, 0};
+    def->default_memory_req = memory_req;
+    init_type_names();
+    init_syntax_names();
+    init_phase_names();
+    init_syntax_objects(def->syntax);
+    init_syntax_transforms(def->transforms);
+    init_logical_types(def->logical_types);
+
+    init_object(loc_static, type_none, &def->nothing);
+    init_empty(loc_static, &def->empty);
+    init_boolean_defects(&def->boolean);
+    init_conditional_objects(&def->conditional);
+    init_ordering_objects(&def->ordering);
+    init_application_objects(&def->application);
+    init_traversal_objects(&def->traverse);
+    init_tag_objects(&def->tag);
+    init_tag_transforms(&def->transforms[phase_tag]);
+    init_print_objects(&def->print);
+    init_read_objects(&def->read);
+    init_repl_objects(&def->repl);
+    
+    init_application_transforms(def->transforms);
+    init_boolean_transforms(def->transforms);
+    init_conditional_transforms(def->transforms);
+    init_array_transforms(def->transforms);
+    init_internal_syntax_transforms(def->transforms);
+
+    init_common_primitives(&def->primitives.common);
+    init_sequence_primitives(&def->primitives.sequence);
+    init_set_primitives(&def->primitives.set);
+    init_sorting_primitives(&def->primitives.sorting);
+}

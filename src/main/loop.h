@@ -1,10 +1,10 @@
 #ifndef GUARD_MAIN_LOOP
 #define GUARD_MAIN_LOOP
 
-#include "../core/definitions.h"
-#include "../core/memory.h"
-#include "../core/objects.h"
+#include "core/definitions.h"
+#include "core/objects.h"
+#include "memory/types.h"
 
-int main_loop(memory* memory, definitions* definitions, object** flowptr);
+return_code main_loop(memory* memory, def* definitions, object** rootptr);
 
 #endif

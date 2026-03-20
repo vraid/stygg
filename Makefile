@@ -1,6 +1,5 @@
 CC = gcc
-FLAGS = -std=gnu99 -Iinclude
-CFLAGS = -g -pedantic -Wall -Wextra -Werror
+CFLAGS = -std=gnu99 -Isrc -g -pedantic -Wall -Wextra -Werror
 
 SOURCES = $(wildcard src/*/*.c)
 OBJECTS = $(SOURCES:.c=.o)

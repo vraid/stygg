@@ -1,16 +1,17 @@
 #include "environments.h"
 
+#include "core/definitions.h"
+#include "core/objects.h"
+#include "core/types.h"
+#include "data/strings.h"
+#include "memory/handling.h"
+#include "memory/types.h"
+#include "object/alloc.h"
+#include "object/casting.h"
+#include "sequence/generic.h"
+
 #include <stdlib.h>
 #include <string.h>
-
-#include "../core/definitions.h"
-#include "../core/objects.h"
-#include "../core/types.h"
-#include "../data/strings.h"
-#include "../main/memory-handling.h"
-#include "../object/alloc.h"
-#include "../object/casting.h"
-#include "../sequence/generic.h"
 
 object* binding_name(object* obj) {
     return to_binding(obj)->name;
@@ -24,12 +25,12 @@ object* environment_bindings(object* env) {
     return to_environment(env)->bindings;
 }
 
-object* find_in_environment(definitions* def, object* env, object* name) {
+object* find_in_environment(def* def, object* env, object* name) {
     memory_space space = empty_memory_space();
     unsigned long max_size = sizeof(array_link);
-    init_memory_space_manual(&space, location_none, max_size, alloca(max_size));
+    init_memory_space_manual(&space, loc_none, max_size, alloca(max_size));
     char* value = string_value(name);
-    bytecount length = string_length(name);
+    index_t length = string_length(name);
     object* bindings = environment_bindings(env);
     while (!is_sequence_end(bindings)) {
         space.used = 0;

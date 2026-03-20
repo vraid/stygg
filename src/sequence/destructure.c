@@ -1,8 +1,10 @@
 #include "destructure.h"
 
-#include "../core/objects.h"
-#include "../object/casting.h"
-#include "array.h"
+#include "core/objects.h"
+#include "core/types.h"
+#include "object/casting.h"
+#include "sequence/array.h"
+#include "sequence/generic.h"
 
 void destructure_1(object* obj, object** a) {
     switch (obj->type) {
@@ -11,9 +13,9 @@ void destructure_1(object* obj, object** a) {
             break;
         }
         case type_array_link: {
-            bytecount length = 1;
+            index_t length = 1;
             object* target[length];
-            copy_from_array(obj, length, target);
+            copy_from_array(target, obj, length);
             (*a) = target[0];
             break;
         }
@@ -26,15 +28,15 @@ void destructure_1(object* obj, object** a) {
 void destructure_2(object* obj, object** a, object** b) {
     switch (obj->type) {
         case type_list: {
-            list* ls = to_list(obj);
+            list_type* ls = to_list(obj);
             (*a) = ls->first;
             destructure_1(ls->rest, b);
             break;
         }
         case type_array_link: {
-            bytecount length = 2;
+            index_t length = 2;
             object* target[length];
-            copy_from_array(obj, length, target);
+            copy_from_array(target, obj, length);
             (*a) = target[0];
             (*b) = target[1];
             break;
@@ -48,15 +50,15 @@ void destructure_2(object* obj, object** a, object** b) {
 void destructure_3(object* obj, object** a, object** b, object** c) {
     switch (obj->type) {
         case type_list: {
-            list* ls = to_list(obj);
+            list_type* ls = to_list(obj);
             (*a) = ls->first;
             destructure_2(ls->rest, b, c);
             break;
         }
         case type_array_link: {
-            bytecount length = 3;
+            index_t length = 3;
             object* target[length];
-            copy_from_array(obj, length, target);
+            copy_from_array(target, obj, length);
             (*a) = target[0];
             (*b) = target[1];
             (*c) = target[2];
@@ -71,15 +73,15 @@ void destructure_3(object* obj, object** a, object** b, object** c) {
 void destructure_4(object* obj, object** a, object** b, object** c, object** d) {
     switch (obj->type) {
         case type_list: {
-            list* ls = to_list(obj);
+            list_type* ls = to_list(obj);
             (*a) = ls->first;
             destructure_3(ls->rest, b, c, d);
             break;
         }
         case type_array_link: {
-            bytecount length = 4;
+            index_t length = 4;
             object* target[length];
-            copy_from_array(obj, length, target);
+            copy_from_array(target, obj, length);
             (*a) = target[0];
             (*b) = target[1];
             (*c) = target[2];
