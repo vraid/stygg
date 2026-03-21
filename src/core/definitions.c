@@ -89,6 +89,8 @@ object* primitive_join_obj(def* def) { return (object*)&def->primitives.sequence
 object* identity_obj(def* def) { return (object*)&def->primitives.common.identity; }
 object* sort_mutate_obj(def* def) { return (object*)&def->primitives.sorting.sort_mutate; }
 object* primitive_sort_obj(def* def) { return (object*)&def->primitives.sorting.sort; }
+object* remove_duplicates_mutate_obj(def* def) { return (object*)&def->primitives.sorting.remove_duplicates_mutate; }
+object* primitive_remove_duplicates_obj(def* def) { return (object*)&def->primitives.sorting.remove_duplicates; }
 
 object* stdout_obj(def* def) { return (object*)&def->print.stdout; }
 object* bracket_opening_obj(def* def, bracket_type type) { return (object*)&def->print.opening_bracket[type]; }

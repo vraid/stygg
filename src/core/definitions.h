@@ -88,6 +88,8 @@ typedef struct sequence_primitive_objects {
 typedef struct sorting_primitive_objects {
     primitive_proc sort_mutate;
     primitive_proc sort;
+    primitive_proc remove_duplicates_mutate;
+    primitive_proc remove_duplicates;
 } sorting_primitive_objects;
 
 typedef struct set_primitive_objects {
@@ -227,6 +229,8 @@ object* tag_list_initial_obj(def* def);
 object* identity_obj(def* def);
 object* sort_mutate_obj(def* def);
 object* primitive_sort_obj(def* def);
+object* remove_duplicates_mutate_obj(def* def);
+object* primitive_remove_duplicates_obj(def* def);
 
 object* stdout_obj(def* def);
 object* bracket_opening_obj(def* def, bracket_type type);
