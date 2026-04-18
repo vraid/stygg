@@ -2,7 +2,7 @@
 #define GUARD_DATA_STREAMS
 
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 
 #include <stdio.h>
 

@@ -3,11 +3,11 @@
 
 #include "core/objects.h"
 #include "core/typedef.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "memory/types.h"
 
 object* alloc_object(memory_space* memory, bytecount size);
-object* alloc_expression(memory_space* memory, bracket_type brackets, syntax_type syntax, object* value);
+object* alloc_expression(memory_space* memory, bracket_type brackets, syntax_type syntax, object* type, object* value);
 object* alloc_read_entry(memory_space* memory, char atomic, object* name, object* procedure);
 object* alloc_read_table(memory_space* memory, object* entries);
 object* alloc_string_variable(memory_space* memory, int count, char** values);
@@ -40,5 +40,7 @@ object* alloc_function(memory_space* memory, object* environment, object* parame
 object* alloc_file_stream(memory_space* memory, FILE* file);
 object* alloc_string_stream(memory_space* memory, object* string);
 object* alloc_terminate(memory_space* memory, return_code return_code, object* value);
+object* alloc_typesystem_primitive(memory_space* memory, typesystem_primitive_type type);
+object* alloc_typesystem_or(memory_space* memory, object* values);
 
 #endif

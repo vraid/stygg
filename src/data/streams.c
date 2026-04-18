@@ -3,7 +3,7 @@
 #include "data/strings.h"
 #include "core/definitions.h"
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "object/casting.h"
 
 #include <stdio.h>

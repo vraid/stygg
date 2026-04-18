@@ -19,7 +19,7 @@ static void bind(binding_input* input, char* name, object* value) {
 }
 
 object* alloc_default_environment(memory_space* space, def* def) {
-    syntax_type first_visible = syntax_value + 1;
+    syntax_type first_visible = syntax_symbol + 1;
     index_t non_syntax_bindings = 8;
     object* binding_internal = alloc_array_internal_with_value(space, syntax_count - first_visible + non_syntax_bindings, nothing_obj(def));
     object** binding_data = array_internal_data(binding_internal);
@@ -35,7 +35,7 @@ object* alloc_default_environment(memory_space* space, def* def) {
     bind(input, "flatten", alloc_primitive_function(space, flatten_obj(def)));
     bind(input, "reverse", alloc_primitive_function(space, reverse_to_array_obj(def)));
     bind(input, "sort", alloc_primitive_function(space, primitive_sort_obj(def)));
-    bind(input, "unique-set", alloc_primitive_function(space, primitive_remove_duplicates_obj(def)));
+    bind(input, "distinct", alloc_primitive_function(space, primitive_remove_duplicates_obj(def)));
 
     object* bindings = alloc_array_link(space, 0, array_internal_length(binding_internal), binding_internal);
     return alloc_environment(space, bindings);

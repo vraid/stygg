@@ -2,9 +2,10 @@
 #define GUARD_OBJECT_CASTING
 
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 
 expression* to_expression(object* obj);
+type_object* to_type_object(object* obj);
 read_entry* to_read_entry(object* obj);
 read_table* to_read_table(object* obj);
 boolean* to_boolean(object* obj);

@@ -3,7 +3,7 @@
 
 #include "core/objects.h"
 #include "core/syntax.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "logic/types.h"
 #include "memory/types.h"
 
@@ -21,14 +21,14 @@ typedef struct transform_struct {
     primitive_proc syntax[syntax_count];
 } transform_struct;
 
-typedef struct boolean_defects {
+typedef struct boolean_objects {
     boolean false;
     boolean true;
     primitive_proc is_false;
     primitive_proc is_true;
     primitive_proc and_element;
     primitive_proc or_element;
-} boolean_defects;
+} boolean_objects;
 
 typedef struct conditional_objects {
     primitive_proc if_return;
@@ -36,6 +36,7 @@ typedef struct conditional_objects {
 
 typedef struct ordering_objects {
     compare_func* comparison[logical_type_count];
+    compare_func* type_comparison[typesystem_type_count];
 } ordering_objects;
 
 typedef struct application_objects {
@@ -63,6 +64,21 @@ typedef struct tag_objects {
     primitive_proc list_by_bracket_type[bracket_count];
     primitive_proc list_initial;
 } tag_objects;
+
+typedef struct inference_objects {
+    int b;
+} inference_objects;
+
+typedef struct unification_objects {
+    int b;
+} unification_objects;
+
+typedef struct typesystem_objects {
+    type_object typesystem_none;
+    type_object typesystem_primitives[typesystem_primitive_type_count];
+    inference_objects inference;
+    unification_objects unification;
+} typesystem_objects;
 
 typedef struct common_primitive_objects {
     primitive_proc identity;
@@ -155,12 +171,13 @@ typedef struct def {
     primitive_syntax syntax[syntax_count];
     transform_struct transforms[phase_count];
     logical_type logical_types[type_count];
-    boolean_defects boolean;
+    boolean_objects boolean;
     conditional_objects conditional;
     ordering_objects ordering;
     application_objects application;
     traversal_objects traverse;
     tag_objects tag;
+    typesystem_objects typesystem;
     primitive_objects primitives;
     print_objects print;
     read_objects read;
@@ -170,6 +187,7 @@ typedef struct def {
 char* type_name(object_type type);
 char* syntax_name(syntax_type type);
 char* phase_name(phase_type type);
+char* typesystem_primitive_type_name(typesystem_primitive_type type);
 
 char bracket_opening_char(bracket_type type);
 char bracket_closing_char(bracket_type type);
@@ -212,6 +230,7 @@ object* primitive_join_obj(def* def);
 
 logical_type object_type_logical_type(def* def, object_type type);
 compare_func* comparison_func(def* def, logical_type type);
+compare_func* type_comparison_func(def* def, typesystem_type type);
 
 object* apply_call_obj(def* def);
 
@@ -225,6 +244,9 @@ object* traverse_sequence_element_obj(def* def);
 object* tag_by_type_obj(def* def, object_type type);
 object* tag_list_by_bracket_type_obj(def* def, bracket_type type);
 object* tag_list_initial_obj(def* def);
+
+object* typesystem_none_obj(def* def);
+object* typesystem_primitive_obj(def* def, typesystem_primitive_type type);
 
 object* identity_obj(def* def);
 object* sort_mutate_obj(def* def);

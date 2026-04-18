@@ -2,7 +2,7 @@
 #define GUARD_DATA_ATOMIC
 
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 
 char is_nothing(object* obj);
 

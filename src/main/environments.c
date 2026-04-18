@@ -2,7 +2,7 @@
 
 #include "core/definitions.h"
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "data/strings.h"
 #include "memory/handling.h"
 #include "memory/types.h"

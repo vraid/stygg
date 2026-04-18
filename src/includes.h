@@ -6,7 +6,7 @@
 #include "core/objects.h"
 #include "core/syntax.h"
 #include "core/typedef.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "data/atomic.h"
 #include "data/expressions.h"
 #include "data/primitives.h"
@@ -40,10 +40,13 @@
 #include "sequence/list.h"
 #include "syntax/application.h"
 #include "syntax/array.h"
+#include "syntax/atoms.h"
 #include "syntax/common.h"
 #include "syntax/boolean.h"
 #include "syntax/conditional.h"
-#include "syntax/internal.h"
+#include "typesystem/common.h"
+#include "typesystem/inference.h"
+#include "typesystem/unification.h"
 #include "util/ignore.h"
 
 #endif

@@ -1,7 +1,7 @@
 #include "list.h"
 
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "object/casting.h"
 
 object* list_first(object* a) {

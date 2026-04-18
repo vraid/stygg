@@ -2,7 +2,7 @@
 
 #include "core/definitions.h"
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 
 #include <stdio.h>
 
@@ -15,6 +15,11 @@ void check_type(object_type expected, object* obj) {
 expression* to_expression(object* obj) {
     check_type(type_expression, obj);
     return (expression*)obj;
+}
+
+type_object* to_type_object(object* obj) {
+    check_type(type_type_object, obj);
+    return (type_object*)obj;
 }
 
 read_entry* to_read_entry(object* obj) {

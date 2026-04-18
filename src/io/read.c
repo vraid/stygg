@@ -3,7 +3,7 @@
 #include "core/definitions.h"
 #include "core/objects.h"
 #include "core/typedef.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "data/atomic.h"
 #include "data/read.h"
 #include "data/streams.h"
@@ -227,7 +227,7 @@ object* make_expression(memory* mem, def* def, object* args, object* cont) {
 	capture_2(args, stx, template);
     memory_space* stack = mem->stack;
 	
-	object* obj = alloc_expression(stack, expression_brackets(template), syntax_none, stx);
+	object* obj = alloc_expression(stack, expression_brackets(template), syntax_none, typesystem_none_obj(def), stx);
 	return alloc_continuation_call(stack, cont, obj);
 }
 
@@ -242,7 +242,7 @@ object* read_value(memory* mem, def* def, object* args, object* cont) {
 	bracket_type bracket = opening_bracket(c);
 	char is_list_start = bracket > 0;
 
-	object* syntax_template = alloc_expression(stack, bracket, syntax_none, nothing_obj(def));
+	object* syntax_template = alloc_expression(stack, bracket, syntax_none, typesystem_none_obj(def), nothing_obj(def));
 	object* syntax_call = alloc_proc_call(stack, make_expression_obj(def), alloc_seq_1(mem->stack, def, syntax_template), cont);
 	object* syntax_cont = alloc_continuation(stack, syntax_call);
 	

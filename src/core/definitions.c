@@ -15,18 +15,23 @@
 #include "sequence/generic.h"
 #include "syntax/application.h"
 #include "syntax/array.h"
+#include "syntax/atoms.h"
 #include "syntax/boolean.h"
 #include "syntax/common.h"
 #include "syntax/conditional.h"
-#include "syntax/internal.h"
+#include "typesystem/common.h"
+#include "typesystem/inference.h"
+#include "typesystem/unification.h"
 
 char* type_names[type_count];
 char* syntax_names[syntax_count];
 char* phase_names[phase_count];
+char* typesystem_primitive_type_names[typesystem_primitive_type_count];
 
 char* type_name(object_type type) { return type_names[type]; }
 char* syntax_name(syntax_type type) { return syntax_names[type]; }
 char* phase_name(phase_type type) { return phase_names[type]; }
+char* typesystem_primitive_type_name(typesystem_primitive_type type) { return typesystem_primitive_type_names[type]; }
 
 static char bracket_opening_chars[bracket_count] = {'\0', '(', '[', '{'};
 static char bracket_closing_chars[bracket_count] = {'\0', ')', ']', '}'};
@@ -42,6 +47,7 @@ object* empty_obj(def* def) { return (object*)&def->empty; }
 
 logical_type object_type_logical_type(def* def, object_type type) { return def->logical_types[type]; }
 compare_func* comparison_func(def* def, logical_type type) { return def->ordering.comparison[type]; }
+compare_func* type_comparison_func(def* def, typesystem_type type) { return def->ordering.type_comparison[type]; }
 
 object* syntax_obj(def* def, syntax_type type) { return (object*)&def->syntax[type]; }
 object* syntax_transform_obj(def* def, phase_type phase, syntax_type type) { return (object*)&def->transforms[phase].syntax[type]; }
@@ -69,6 +75,9 @@ object* traverse_sequence_element_obj(def* def) { return (object*)&def->traverse
 object* tag_by_type_obj(def* def, object_type type) { return (object*)&def->tag.by_type[type]; }
 object* tag_list_by_bracket_type_obj(def* def, bracket_type type) { return (object*)&def->tag.list_by_bracket_type[type]; }
 object* tag_list_initial_obj(def* def) { return (object*)&def->tag.list_initial; }
+
+object* typesystem_none_obj(def* def) { return (object*)&def->typesystem.typesystem_none; }
+object* typesystem_primitive_obj(def* def, typesystem_primitive_type type) { return (object*)&def->typesystem.typesystem_primitives[type]; }
 
 object* is_empty_obj(def* def) { return (object*)&def->primitives.sequence.is_empty; }
 object* link_obj(def* def) { return (object*)&def->primitives.sequence.link; }
@@ -158,6 +167,7 @@ static void init_type_names() {
     type_names[type_symbol] = "symbol";
     type_names[type_terminate] = "terminate";
     type_names[type_transform_table] = "transform-table";
+    type_names[type_type_object] = "type-object";
 }
 
 static void init_logical_types(logical_type* types) {
@@ -171,20 +181,24 @@ static void init_logical_types(logical_type* types) {
     types[type_list] = logical_type_sequence;
     types[type_array_link] = logical_type_sequence;
     types[type_set] = logical_type_set;
+    types[type_type_object] = logical_type_type;
 }
 
 static void init_syntax_names() {
 	for (syntax_type type = 0; type < syntax_count; type++) {
 		syntax_names[type] = "";
 	}
+
 	syntax_names[syntax_and] = "and";
 	syntax_names[syntax_apply] = "apply";
 	syntax_names[syntax_array] = "array";
+    syntax_names[syntax_atom] = "atom";
 	syntax_names[syntax_if] = "if";
 	syntax_names[syntax_lambda] = "lambda";
 	syntax_names[syntax_let] = "let";
 	syntax_names[syntax_list] = "list";
 	syntax_names[syntax_or] = "or";
+    syntax_names[syntax_symbol] = "symbol";
 }
 
 static void init_phase_names() {
@@ -198,6 +212,16 @@ static void init_phase_names() {
 	phase_names[phase_validate] = "validate";
 }
 
+static void init_typesystem_primitive_type_names() {
+    for (typesystem_primitive_type type = 0; type < typesystem_primitive_type_count; type++) {
+        typesystem_primitive_type_names[type] = "";
+    }
+    char** names = typesystem_primitive_type_names;
+    names[typesystem_primitive_boolean] = "boolean";
+    names[typesystem_primitive_string] = "string";
+    names[typesystem_primitive_symbol] = "symbol";
+}
+
 void init_definitions(def* def) {
     def->default_stack_req = 512;
     memory_size memory_req = {def->default_stack_req, 0, 0};
@@ -205,28 +229,32 @@ void init_definitions(def* def) {
     init_type_names();
     init_syntax_names();
     init_phase_names();
+    init_typesystem_primitive_type_names();
     init_syntax_objects(def->syntax);
     init_syntax_transforms(def->transforms);
     init_logical_types(def->logical_types);
 
     init_object(loc_static, type_none, &def->nothing);
     init_empty(loc_static, &def->empty);
-    init_boolean_defects(&def->boolean);
+    init_boolean_objects(&def->boolean);
     init_conditional_objects(&def->conditional);
     init_ordering_objects(&def->ordering);
     init_application_objects(&def->application);
     init_traversal_objects(&def->traverse);
     init_tag_objects(&def->tag);
     init_tag_transforms(&def->transforms[phase_tag]);
+    init_typesystem_objects(&def->typesystem);
+    init_inference_objects(&def->typesystem.inference);
+    init_unification_objects(&def->typesystem.unification);
     init_print_objects(&def->print);
     init_read_objects(&def->read);
     init_repl_objects(&def->repl);
     
     init_application_transforms(def->transforms);
+    init_array_transforms(def->transforms);
+    init_atom_transforms(def->transforms);
     init_boolean_transforms(def->transforms);
     init_conditional_transforms(def->transforms);
-    init_array_transforms(def->transforms);
-    init_internal_syntax_transforms(def->transforms);
 
     init_common_primitives(&def->primitives.common);
     init_sequence_primitives(&def->primitives.sequence);

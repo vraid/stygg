@@ -3,7 +3,7 @@
 
 #include "core/definitions.h"
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 
 void merge_sort(def* def, index_t count, object** arr, object** space, index_t* offsets);
 

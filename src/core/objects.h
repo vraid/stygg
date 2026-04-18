@@ -4,6 +4,7 @@
 typedef enum {
     type_none,
     type_expression,
+    type_type_object,
     type_read_entry,
     type_read_table,
     type_boolean,

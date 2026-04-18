@@ -1,7 +1,7 @@
 #include "destructure.h"
 
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "object/casting.h"
 #include "sequence/array.h"
 #include "sequence/generic.h"

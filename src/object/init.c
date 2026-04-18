@@ -2,7 +2,7 @@
 
 #include "core/definitions.h"
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "sequence/array.h"
 #include "util/ignore.h"
 
@@ -19,10 +19,11 @@ void init_object(object_loc loc, object_type type, object* obj) {
     obj->forward_reference = NULL;
 }
 
-void init_expression(object_loc loc, bracket_type brackets, syntax_type syntax, object* value, expression* obj) {
+void init_expression(object_loc loc, bracket_type brackets, syntax_type syntax, object* type, object* value, expression* obj) {
     init_object(loc, type_expression, (object*)obj);
     obj->brackets = brackets;
     obj->syntax = syntax;
+    obj->type = type;
     obj->value = value;
 }
 
@@ -210,4 +211,20 @@ void init_terminate(object_loc loc, return_code return_code, object* value, term
     init_object(loc, type_terminate, (object*)obj);
     obj->return_code = return_code;
     obj->value = value;
+}
+
+void init_type_object(object_loc loc, type_object* obj) {
+    init_object(loc, type_type_object, (object*)obj);
+}
+
+void init_typesystem_primitive(object_loc loc, typesystem_primitive_type type, type_object* obj) {
+    init_type_object(loc, obj);
+    obj->type = typesystem_primitive;
+    obj->data.type_primitive.type = type;
+}
+
+void init_typesystem_or(object_loc loc, object* values, type_object* obj) {
+    init_type_object(loc, obj);
+    obj->type = typesystem_or;
+    obj->data.type_or.values = values;
 }

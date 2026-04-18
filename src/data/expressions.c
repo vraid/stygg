@@ -11,6 +11,10 @@ syntax_type expression_syntax(object* obj) {
     return to_expression(obj)->syntax;
 }
 
+object* expression_type(object* obj) {
+    return to_expression(obj)->type;
+}
+
 object* expression_value(object* obj) {
     return to_expression(obj)->value;
 }

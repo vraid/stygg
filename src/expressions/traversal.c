@@ -51,7 +51,7 @@ static object* traverse_make_syntax_proc(memory* mem, def* def, object* args, ob
 
     memory_space* stack = mem->stack;
 
-    object* new_expr = alloc_expression(stack, expression_brackets(template), expression_syntax(template), a);
+    object* new_expr = alloc_expression(stack, expression_brackets(template), expression_syntax(template), expression_type(template), a);
     return alloc_continuation_call(stack, cont, new_expr);
 }
 

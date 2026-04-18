@@ -38,16 +38,14 @@ int main(int argc, char** argv) {
     object* print_call = alloc_proc_call(stack, print_with_type_obj(def), alloc_seq_1(stack, def, stdout_obj(def)), end_cont);
     object* print_cont = alloc_continuation(stack, print_call);
 
-    object* eval_call = alloc_proc_call(stack, traverse_expression_obj(def), alloc_seq_2(stack, def, env, transform_table_obj(def, phase_eval)), print_cont);
-    object* eval_cont = alloc_continuation(stack, eval_call);
+    object* phase_cont = print_cont;
+    phase_type phases[3] = {phase_typecheck, phase_validate, phase_tag};
+    for (int n = 0; n < 3; n++) {
+        object* phase_call = alloc_proc_call(stack, traverse_expression_obj(def), alloc_seq_2(stack, def, env, transform_table_obj(def, phases[n])), phase_cont);
+        phase_cont = alloc_continuation(stack, phase_call);
+    }
 
-    object* validate_call = alloc_proc_call(stack, traverse_expression_obj(def), alloc_seq_2(stack, def, env, transform_table_obj(def, phase_validate)), eval_cont);
-    object* validate_cont = alloc_continuation(stack, validate_call);
-
-    object* tag_call = alloc_proc_call(stack, traverse_expression_obj(def), alloc_seq_2(stack, def, env, transform_table_obj(def, phase_tag)), validate_cont);
-    object* tag_cont = alloc_continuation(stack, tag_call);
-    
-    object* read_call = alloc_proc_call(stack, read_obj(def), alloc_seq_2(stack, def, stdin_obj(def), read_table), tag_cont);
+    object* read_call = alloc_proc_call(stack, read_obj(def), alloc_seq_2(stack, def, stdin_obj(def), read_table), phase_cont);
 
     printf("used stack: %llu\n", stack->used);
     printf("start\n");

@@ -18,9 +18,9 @@ object* alloc_object(memory_space* memory, bytecount size) {
     return obj;
 }
 
-object* alloc_expression(memory_space* memory, bracket_type brackets, syntax_type syntax, object* value) {
+object* alloc_expression(memory_space* memory, bracket_type brackets, syntax_type syntax, object* type, object* value) {
     object* obj = alloc_object(memory, expression_size());
-    init_expression(memory->loc, brackets, syntax, value, (expression*)obj);
+    init_expression(memory->loc, brackets, syntax, type, value, (expression*)obj);
     return obj;
 }
 
@@ -219,5 +219,17 @@ object* alloc_string_stream(memory_space* memory, object* string) {
 object* alloc_terminate(memory_space* memory, return_code return_code, object* value) {
     object* obj = alloc_object(memory, terminate_size());
     init_terminate(memory->loc, return_code, value, (terminate*)obj);
+    return obj;
+}
+
+object* alloc_typesystem_primitive(memory_space* memory, typesystem_primitive_type type) {
+    object* obj = alloc_object(memory, type_object_size());
+    init_typesystem_primitive(memory->loc, type, (type_object*)obj);
+    return obj;
+}
+
+object* alloc_typesystem_or(memory_space* memory, object* values) {
+    object* obj = alloc_object(memory, type_object_size());
+    init_typesystem_or(memory->loc, values, (type_object*)obj);
     return obj;
 }

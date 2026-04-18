@@ -3,7 +3,8 @@
 
 typedef enum {
 	syntax_none,
-	syntax_value,
+	syntax_atom,
+	syntax_symbol,
     syntax_apply,
 	syntax_let,
 	syntax_lambda,

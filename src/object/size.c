@@ -2,7 +2,7 @@
 
 #include "core/objects.h"
 #include "core/typedef.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "memory/types.h"
 #include "object/casting.h"
 
@@ -33,6 +33,7 @@ bytecount function_size() { return sizeof(function); }
 bytecount file_stream_size() { return sizeof(file_stream); }
 bytecount string_stream_size() { return sizeof(string_stream); }
 bytecount terminate_size() { return sizeof(terminate); }
+bytecount type_object_size() { return sizeof(type_object); }
 
 bytecount object_size(object* obj) {
     switch (obj->type) {
@@ -63,6 +64,7 @@ bytecount object_size(object* obj) {
         case type_file_stream: return file_stream_size();
         case type_string_stream: return string_stream_size();
         case type_terminate: return terminate_size();
+        case type_type_object: return type_object_size();
         case type_empty:
         case type_none:
         case type_count: {}

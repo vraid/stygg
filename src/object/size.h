@@ -32,5 +32,6 @@ bytecount file_stream_size();
 bytecount string_stream_size();
 bytecount object_size(object* obj);
 bytecount terminate_size();
+bytecount type_object_size();
 
 #endif

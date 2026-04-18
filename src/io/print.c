@@ -30,37 +30,7 @@ static object* print_type_proc(memory* mem, def* def, object* args, object* cont
     capture_2(args, a, stream);
     memory_space* stack = mem->stack;
     FILE* file = file_stream_file(stream);
-    switch (a->type) {
-        case type_expression: {
-            fprintf(file, "expression");
-            break;
-        }
-        default: {
-            switch(object_type_logical_type(def, a->type)) {
-                case logical_type_boolean: {
-                    fprintf(file, "boolean");
-                    break;
-                }
-                case logical_type_sequence: {
-                    fprintf(file, "sequence");
-                    break;
-                }
-                case logical_type_string: {
-                    fprintf(file, "string");
-                    break;
-                }
-                case logical_type_symbol: {
-                    fprintf(file, "symbol");
-                    break;
-                }
-                default: {
-                    fprintf(file, "untyped %s", type_name(a->type));
-                    break;
-                }
-            }
-            break;
-        }
-    }
+    fprintf(file, type_name(a->type));
     return alloc_continuation_call(stack, cont, nothing_obj(def));
 }
 
@@ -76,6 +46,36 @@ static object* print_with_type_proc(memory* mem, def* def, object* args, object*
     object* type_call = alloc_proc_call(stack, print_type_obj(def), args, space_cont);
     fprintf(file_stream_file(stream), "(: ");
     return type_call;
+}
+
+static object* print_type_object(memory* mem, def* def, object* args, object* cont) {
+    capture_2(args, obj, stream);
+    FILE* file = file_stream_file(stream);
+    memory_space* stack = mem->stack;
+    type_object* type_obj = to_type_object(obj);
+    switch (type_obj->type) {
+        case typesystem_none: {
+            fprintf(file, "no-type");
+            break;
+        }
+        case typesystem_primitive: {
+            fprintf(file, typesystem_primitive_type_name(type_obj->data.type_primitive.type));
+            break;
+        }
+        case typesystem_or: {
+            object* values = type_obj->data.type_or.values;
+            object* open = alloc_string(stack, "(");
+            object* close = alloc_string(stack, ")");
+            return alloc_proc_call(
+                stack,
+                print_sequence_obj(def),
+                alloc_seq_4(mem->stack, def, open, close, alloc_list(stack, alloc_string(stack, "either"), values), stream),
+                cont);
+        }
+        default: {
+        }
+    }
+    return alloc_continuation_call(stack, cont, nothing_obj(def));
 }
 
 static object* print_c_string(memory* mem, def* def, object* args, object* cont) {
@@ -154,12 +154,12 @@ static object* print_expression(memory* mem, def* def, object* args, object* con
     memory_space* stack = mem->stack;
     object* a = expression_value(expr);
     syntax_type syntax = expression_syntax(expr);
-    if (syntax == syntax_value) {
+    if (syntax == syntax_atom) {
         return alloc_proc_call(stack, print_expression_by_type_obj(def, a->type), args, cont);
     }
     else {
         object* syntax_sym = alloc_symbol(stack, 0, alloc_string(stack, syntax_name(expression_syntax(expr))));
-        object* new_expr = alloc_expression(stack, expression_brackets(expr), expression_syntax(expr), alloc_list(stack, syntax_sym, expression_value(expr)));
+        object* new_expr = alloc_expression(stack, expression_brackets(expr), expression_syntax(expr), expression_type(expr), alloc_list(stack, syntax_sym, expression_value(expr)));
         return alloc_proc_call(stack, print_expression_by_type_obj(def, type_list), alloc_seq_2(mem->stack, def, new_expr, stream), cont);
     }
 }
@@ -176,7 +176,7 @@ static object* print_expression_boolean(memory* mem, def* def, object* args, obj
     capture_2(args, expr, stream);
     memory_space* stack = mem->stack;
     object* a = expression_value(expr);
-    fprintf(file_stream_file(stream), boolean_value(a) ? "#t" : "#f");
+    fprintf(file_stream_file(stream), boolean_value(a) ? "true" : "false");
     return alloc_continuation_call(stack, cont, nothing_obj(def));
 }
 
@@ -236,6 +236,7 @@ static void init_print_by_type(print_objects* result) {
         init_primitive_proc(loc_static, &print_nothing, &result->by_type[type]);
     }
     init_primitive_proc(loc_static, &print_expression, &result->by_type[type_expression]);
+    init_primitive_proc(loc_static, &print_type_object, &result->by_type[type_type_object]);
     init_primitive_proc(loc_static, &print_boolean, &result->by_type[type_boolean]);
     init_primitive_proc(loc_static, &print_string, &result->by_type[type_string]);
     init_primitive_proc(loc_static, &print_symbol, &result->by_type[type_symbol]);

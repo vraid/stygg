@@ -2,7 +2,7 @@
 
 #include "core/definitions.h"
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "data/atomic.h"
 #include "data/expressions.h"
 #include "memory/types.h"
@@ -73,7 +73,7 @@ static object* eval_or_element_proc(memory* mem, def* def, object* args, object*
     }
 }
 
-void init_boolean_defects(boolean_defects* result) {
+void init_boolean_objects(boolean_objects* result) {
     init_boolean(loc_static, 0, &result->false);
     init_boolean(loc_static, 1, &result->true);
     init_primitive_proc(loc_static, is_false_proc, &result->is_false);

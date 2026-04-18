@@ -2,11 +2,11 @@
 #define GUARD_OBJECT_INIT
 
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "memory/types.h"
 
 void init_object(object_loc loc, object_type type, object* obj);
-void init_expression(object_loc loc, bracket_type brackets, syntax_type syntax, object* value, expression* obj);
+void init_expression(object_loc loc, bracket_type brackets, syntax_type syntax, object* type, object* value, expression* obj);
 void init_read_entry(object_loc loc, char atomic, object* name, object* procedure, read_entry* obj);
 void init_read_table(object_loc loc, object* entries, read_table* obj);
 void init_boolean(object_loc loc, char value, boolean* obj);
@@ -42,5 +42,8 @@ void init_function(object_loc loc, object* environment, object* parameters, obje
 void init_file_stream(object_loc loc, FILE* file, file_stream* obj);
 void init_string_stream(object_loc loc, object* string, string_stream* obj);
 void init_terminate(object_loc loc, return_code return_code, object* value, terminate* obj);
+void init_type_object(object_loc loc, type_object* obj);
+void init_typesystem_primitive(object_loc loc, typesystem_primitive_type type, type_object* obj);
+void init_typesystem_or(object_loc loc, object* values, type_object* obj);
 
 #endif

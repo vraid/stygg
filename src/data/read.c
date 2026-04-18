@@ -1,7 +1,7 @@
 #include "read.h"
 
 #include "core/objects.h"
-#include "core/types.h"
+#include "core/structs.h"
 #include "object/casting.h"
 
 char read_entry_atomic(object* obj) {

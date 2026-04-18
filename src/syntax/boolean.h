@@ -3,7 +3,7 @@
 
 #include "core/definitions.h"
 
-void init_boolean_defects(boolean_defects* result);
+void init_boolean_objects(boolean_objects* result);
 void init_boolean_transforms(transform_struct* transforms);
 
 #endif
