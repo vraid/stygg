@@ -117,7 +117,7 @@ static object* perform_array_copy_proc(memory* mem, def* def, object* args, obje
 
     index_t length = index_value(length_obj);
     if (length == 0) {
-        return alloc_continuation_call(stack, cont, empty_obj(def));
+        return alloc_continuation_call(stack, cont, empty_list_obj(def));
     }
     else {
         memory_size req = array_memory_req(mem, def, length);
@@ -163,7 +163,7 @@ static object* perform_join_proc(memory* mem, def* def, object* args, object* co
 
     index_t length = index_value(length_obj);
     if (length == 0) {
-        return alloc_continuation_call(stack, cont, empty_obj(def));
+        return alloc_continuation_call(stack, cont, empty_list_obj(def));
     }
     else {
         memory_size req = array_memory_req(mem, def, length);
@@ -207,7 +207,7 @@ static object* perform_flatten_proc(memory* mem, def* def, object* args, object*
 
     index_t length = index_value(length_obj);
     if (length == 0) {
-        return alloc_continuation_call(stack, cont, empty_obj(def));
+        return alloc_continuation_call(stack, cont, empty_list_obj(def));
     }
     else {
         memory_size req = array_memory_req(mem, def, length);
@@ -241,7 +241,7 @@ static object* perform_reverse_to_array_proc(memory* mem, def* def, object* args
 
     index_t length = to_index(length_obj)->value;
     if (length == 0) {
-        return alloc_continuation_call(stack, cont, empty_obj(def));
+        return alloc_continuation_call(stack, cont, empty_list_obj(def));
     }
     else {
         memory_size req = array_memory_req(mem, def, length);
@@ -280,7 +280,7 @@ static object* reverse_to_array_proc(memory* mem, def* def, object* args, object
     return alloc_proc_call(stack, sequence_length_obj(def), args, copy_cont);
 }
 
-void init_sequence_primitives(sequence_primitive_objects* result) {
+static void init_sequence_primitives(sequence_primitive_objects* result) {
     init_primitive_proc(loc_static, &is_empty_proc, &result->is_empty);
     init_primitive_proc(loc_static, &link_proc, &result->link);
     init_primitive_proc(loc_static, &sequence_length_proc, &result->length);
@@ -296,4 +296,12 @@ void init_sequence_primitives(sequence_primitive_objects* result) {
     init_primitive_proc_with_memory_req(loc_static, &perform_join_proc, &array_memory_req_args, &result->perform_join);
     init_primitive_proc_with_memory_req(loc_static, &perform_flatten_proc, &array_memory_req_args, &result->perform_flatten);
     init_primitive_proc_with_memory_req(loc_static, &perform_reverse_to_array_proc, &array_memory_req_args, &result->perform_reverse_to_array);
+}
+
+void init_sequence_objects(sequence_objects* result) {
+    init_empty_list(loc_static, &result->empty_list);
+    object** values = NULL;
+    init_array_internal(loc_static, 0, values, &result->empty_array_internal);
+    init_array_link(loc_static, 0, 0, (object*)&result->empty_array_internal, &result->empty_array_link);
+    init_sequence_primitives(&result->primitives);
 }

@@ -18,7 +18,6 @@ object* alloc_string_4(memory_space* memory, char* a, char* b, char* c, char* d)
 object* alloc_string_5(memory_space* memory, char* a, char* b, char* c, char* d, char* e);
 object* alloc_symbol(memory_space* memory, char unique, object* name);
 object* alloc_index(memory_space* memory, index_t value);
-object* alloc_array_internal_uninitialized(memory_space* memory, index_t length);
 object* alloc_array_internal(memory_space* memory, index_t length, object** values);
 object* alloc_array_internal_with_value(memory_space* memory, index_t length, object* value);
 object* alloc_array_link(memory_space* memory, index_t start, index_t length, object* array);
@@ -40,6 +39,7 @@ object* alloc_function(memory_space* memory, object* environment, object* parame
 object* alloc_file_stream(memory_space* memory, FILE* file);
 object* alloc_string_stream(memory_space* memory, object* string);
 object* alloc_terminate(memory_space* memory, return_code return_code, object* value);
+object* alloc_typesystem_expression(memory_space* memory, object* value);
 object* alloc_typesystem_primitive(memory_space* memory, typesystem_primitive_type type);
 object* alloc_typesystem_or(memory_space* memory, object* values);
 

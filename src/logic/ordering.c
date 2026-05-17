@@ -49,15 +49,19 @@ static int compare_symbol(def* def, object* a, object* b) {
 }
 
 static int comparison_error(def* def, object* a, object* b) {
-    printf("error, comparison reached for %s\n", type_name(a->type));
     ignore_2(def, b);
+    printf("error, comparison reached for %s\n", type_name(a->type));
     return 0;
 }
 
 static int compare_sequence(def* def, object* a, object* b) {
-    int lcomp = compare_index_t(sequence_length(a), sequence_length(b));
+    index_t alength = sequence_length(a);
+    int lcomp = compare_index_t(alength, sequence_length(b));
     if (lcomp != 0) {
         return lcomp;
+    }
+    else if (alength == 0) {
+        return 0;
     }
     else {
         object* objs[2] = {a, b};
@@ -74,7 +78,7 @@ static int compare_sequence(def* def, object* a, object* b) {
             if (comp != 0) {
                 return comp;
             }
-            else if (split[0].rest == empty_obj(def)) {
+            else if (is_sequence_end(split[0].rest)) {
                 return 0;
             }
             for (int n = 0; n < 2; n++) {
@@ -125,7 +129,8 @@ void init_ordering_objects(ordering_objects* result) {
     result->comparison[logical_type_boolean] = &compare_boolean;
     result->comparison[logical_type_string] = &compare_string;
     result->comparison[logical_type_symbol] = &compare_symbol;
-    result->comparison[logical_type_sequence] = &compare_sequence;
+    result->comparison[logical_type_list] = &compare_sequence;
+    result->comparison[logical_type_array] = &compare_sequence;
     result->comparison[logical_type_type] = &compare_typesystem_type;
 
     for (typesystem_type type = 0; type < typesystem_type_count; type++) {

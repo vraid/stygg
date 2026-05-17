@@ -23,13 +23,13 @@ static object* tag_expression_proc(memory* mem, def* def, object* args, object* 
     return alloc_proc_call(mem->stack, tag_by_type_obj(def, a->type), args, cont);
 }
 
-static object* tag_atom_proc(memory* mem, def* def, object* args, object* cont) {
+static object* tag_literal_proc(memory* mem, def* def, object* args, object* cont) {
     ignore_1(def);
     capture_3(args, expr, env, table);
     
     memory_space* stack = mem->stack;
 
-    object* new_expr = alloc_expression(stack, expression_brackets(expr), syntax_atom, expression_type(expr), expression_value(expr));
+    object* new_expr = alloc_expression(stack, bracket_round, syntax_literal, expression_type(expr), expression_value(expr));
     return alloc_continuation_call(stack, cont, new_expr);
 }
 
@@ -59,7 +59,7 @@ static object* tag_empty_proc(memory* mem, def* def, object* args, object* cont)
         return alloc_error(stack, cont, alloc_string(stack, "invalid syntax: ()"));
     }
     else if (brackets == bracket_square) {
-        object* new_expr = alloc_expression(stack, bracket_round, syntax_atom, expression_type(expr), empty_obj(def));
+        object* new_expr = alloc_expression(stack, bracket_round, syntax_array, expression_type(expr), empty_list_obj(def));
         return alloc_continuation_call(stack, cont, new_expr);
     }
     else {
@@ -127,7 +127,7 @@ static object* tag_list_initial_proc(memory* mem, def* def, object* args, object
 
 void init_tag_objects(tag_objects* result) {
     for (object_type type = 0; type < type_count; type++) {
-        init_primitive_proc(loc_static, tag_atom_proc, &result->by_type[type]);
+        init_primitive_proc(loc_static, tag_literal_proc, &result->by_type[type]);
     }
     for (bracket_type type = 0; type < bracket_count; type++) {
         init_primitive_proc(loc_static, tag_list_uninitialized_proc, &result->list_by_bracket_type[type]);
@@ -135,7 +135,7 @@ void init_tag_objects(tag_objects* result) {
     init_primitive_proc(loc_static, tag_list_syntax_proc, &result->list_by_bracket_type[bracket_round]);
     init_primitive_proc(loc_static, tag_list_array_proc, &result->list_by_bracket_type[bracket_square]);
     init_primitive_proc(loc_static, tag_symbol_proc, &result->by_type[type_symbol]);
-    init_primitive_proc(loc_static, tag_empty_proc, &result->by_type[type_empty]);
+    init_primitive_proc(loc_static, tag_empty_proc, &result->by_type[type_empty_list]);
     init_primitive_proc(loc_static, tag_list_proc, &result->by_type[type_list]);
     init_primitive_proc(loc_static, tag_list_proc, &result->by_type[type_array_link]);
     init_primitive_proc(loc_static, tag_list_initial_proc, &result->list_initial);

@@ -50,7 +50,7 @@ sequence_split alloc_array_link_split(memory_space* memory, def* def, object* ob
     object** data = array_link_data(obj);
     index_t length = subarr->length;
     if (length == 1) {
-        sequence_split result = {data[0], empty_obj(def)};
+        sequence_split result = {data[0], empty_array_link_obj(def)};
         return result;
     }
     else {

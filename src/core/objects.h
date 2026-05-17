@@ -10,7 +10,7 @@ typedef enum {
     type_boolean,
     type_string,
     type_symbol,
-    type_empty,
+    type_empty_list,
     type_index,
     type_list,
     type_array_internal,

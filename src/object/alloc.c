@@ -8,6 +8,7 @@
 #include "object/init.h"
 #include "object/size.h"
 #include "sequence/array.h"
+#include "sequence/generic.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -92,7 +93,7 @@ object* alloc_index(memory_space* memory, index_t value) {
     return obj;
 }
 
-object* alloc_array_internal_uninitialized(memory_space* memory, index_t length) {
+static object* alloc_array_internal_uninitialized(memory_space* memory, index_t length) {
     object* obj = alloc_object(memory, array_internal_size(length));
     return obj;
 }
@@ -128,6 +129,9 @@ object* alloc_offset_array_link(memory_space* memory, index_t start, object* arr
 
 object* alloc_list(memory_space* memory, object* first, object* rest) {
     object* obj = alloc_object(memory, list_size());
+    if (!is_sequence(rest)) {
+        printf("error: alloc list on non-sequence rest\n");
+    }
     init_list(memory->loc, first, rest, (list_type*)obj);
     return obj;
 }
@@ -219,6 +223,12 @@ object* alloc_string_stream(memory_space* memory, object* string) {
 object* alloc_terminate(memory_space* memory, return_code return_code, object* value) {
     object* obj = alloc_object(memory, terminate_size());
     init_terminate(memory->loc, return_code, value, (terminate*)obj);
+    return obj;
+}
+
+object* alloc_typesystem_expression(memory_space* memory, object* value) {
+    object* obj = alloc_object(memory, type_object_size());
+    init_typesystem_expression(memory->loc, value, (type_object*)obj);
     return obj;
 }
 

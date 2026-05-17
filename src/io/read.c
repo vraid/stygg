@@ -153,7 +153,7 @@ object* read_atom_type(memory* mem, def* def, object* args, object* cont) {
 	capture_3(args, proc, stream, table);
     memory_space* stack = mem->stack;
 	
-	return alloc_proc_call(stack, proc, empty_obj(def), cont);
+	return alloc_proc_call(stack, proc, empty_list_obj(def), cont);
 }
 
 object* read_false(memory* mem, def* def, object* args, object* cont) {
@@ -188,7 +188,7 @@ object* read_list_type(memory* mem, def* def, object* args, object* cont) {
 	
 	object* next = alloc_proc_call(stack, proc, alloc_seq_1(mem->stack, def, table), cont);
 	object* next_cont = alloc_continuation(stack, next);
-	object* assertion = alloc_proc_call(stack, assert_is_list_obj(def), empty_obj(def), next_cont);
+	object* assertion = alloc_proc_call(stack, assert_is_list_obj(def), empty_list_obj(def), next_cont);
 	object* assertion_cont = alloc_continuation(stack, assertion);
 	return alloc_proc_call(stack, read_value_obj(def), alloc_seq_2(mem->stack, def, stream, table), assertion_cont);
 }
@@ -268,7 +268,7 @@ object* read_value(memory* mem, def* def, object* args, object* cont) {
 		object* str = alloc_string(stack, buffer.data);
 		
 		object* primitive;
-		object* primitive_args = alloc_list(stack, str, empty_obj(def));
+		object* primitive_args = alloc_list(stack, str, empty_list_obj(def));
 		if (q) {
 			primitive = read_string_obj(def);
 		}
@@ -318,7 +318,7 @@ object* read_list(memory* mem, def* def, object* args, object* cont) {
 	else {
 		object* next_call = alloc_proc_call(stack, read_list_obj(def), alloc_seq_3(mem->stack, def, expr, stream, table), cont);
 		object* next_cont = alloc_continuation(stack, next_call);
-		object* link_call = alloc_proc_call(stack, link_obj(def), alloc_list(stack, last, empty_obj(def)), next_cont);
+		object* link_call = alloc_proc_call(stack, link_obj(def), alloc_list(stack, last, empty_list_obj(def)), next_cont);
 		object* link_cont = alloc_continuation(stack, link_call);
 		return alloc_proc_call(stack, read_value_obj(def), alloc_seq_2(mem->stack, def, stream, table), link_cont);
 	}
@@ -340,13 +340,13 @@ object* read_list_start(memory* mem, def* def, object* args, object* cont) {
 		}
 		else {
 			get_input(stream);
-			return alloc_continuation_call(stack, cont, empty_obj(def));
+			return alloc_continuation_call(stack, cont, empty_list_obj(def));
 		}
 	}
 	else {
-		object* array_call = alloc_proc_call(stack, reverse_to_array_obj(def), empty_obj(def), cont);
+		object* array_call = alloc_proc_call(stack, reverse_to_array_obj(def), empty_list_obj(def), cont);
 		object* array_cont = alloc_continuation(stack, array_call);
-		return alloc_proc_call(stack, read_list_obj(def), alloc_seq_4(mem->stack, def, empty_obj(def), expr, stream, table), array_cont);
+		return alloc_proc_call(stack, read_list_obj(def), alloc_seq_4(mem->stack, def, empty_list_obj(def), expr, stream, table), array_cont);
 	}
 }
 

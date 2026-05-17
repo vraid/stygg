@@ -42,6 +42,9 @@ typedef struct type_object {
     typesystem_type type;
     union {
         struct {
+            object* value;
+        } type_expression;
+        struct {
             typesystem_primitive_type type;
         } type_primitive;
         struct {
@@ -78,9 +81,9 @@ typedef struct symbol_type {
     object* name;
 } symbol_type;
 
-typedef struct empty_type {
+typedef struct empty_list_type {
     object object;
-} empty_type;
+} empty_list_type;
 
 typedef struct index_type {
     object object;

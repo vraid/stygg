@@ -15,7 +15,7 @@ void init_string_data(index_t position, index_t length, char* value, string_type
 void init_string(object_loc loc, index_t length, char* value, string_type* obj);
 void init_symbol(object_loc loc, char unique, object* name, symbol_type* obj);
 void init_index(object_loc loc, index_t value, index_type* obj);
-void init_empty(object_loc loc, empty_type* obj);
+void init_empty_list(object_loc loc, empty_list_type* obj);
 void init_array_internal(object_loc loc, index_t length, object** values, array_internal* obj);
 void init_array_internal_with_value(object_loc loc, index_t length, object* value, array_internal* obj);
 void init_array_link(object_loc loc, index_t start, index_t length, object* array, array_link* obj);
@@ -43,6 +43,7 @@ void init_file_stream(object_loc loc, FILE* file, file_stream* obj);
 void init_string_stream(object_loc loc, object* string, string_stream* obj);
 void init_terminate(object_loc loc, return_code return_code, object* value, terminate* obj);
 void init_type_object(object_loc loc, type_object* obj);
+void init_typesystem_expression(object_loc loc, object* value, type_object* obj);
 void init_typesystem_primitive(object_loc loc, typesystem_primitive_type type, type_object* obj);
 void init_typesystem_or(object_loc loc, object* values, type_object* obj);
 

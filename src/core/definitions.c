@@ -14,11 +14,11 @@
 #include "primitives/sorting.h"
 #include "sequence/generic.h"
 #include "syntax/application.h"
-#include "syntax/array.h"
-#include "syntax/atoms.h"
 #include "syntax/boolean.h"
 #include "syntax/common.h"
 #include "syntax/conditional.h"
+#include "syntax/literal.h"
+#include "syntax/sequence.h"
 #include "typesystem/common.h"
 #include "typesystem/inference.h"
 #include "typesystem/unification.h"
@@ -43,7 +43,6 @@ bytecount default_stack_req(def* def) { return def->default_stack_req; }
 memory_size default_memory_req(def* def) { return def->default_memory_req; }
 
 object* nothing_obj(def* def) { return &def->nothing; }
-object* empty_obj(def* def) { return (object*)&def->empty; }
 
 logical_type object_type_logical_type(def* def, object_type type) { return def->logical_types[type]; }
 compare_func* comparison_func(def* def, logical_type type) { return def->ordering.comparison[type]; }
@@ -79,21 +78,23 @@ object* tag_list_initial_obj(def* def) { return (object*)&def->tag.list_initial;
 object* typesystem_none_obj(def* def) { return (object*)&def->typesystem.typesystem_none; }
 object* typesystem_primitive_obj(def* def, typesystem_primitive_type type) { return (object*)&def->typesystem.typesystem_primitives[type]; }
 
-object* is_empty_obj(def* def) { return (object*)&def->primitives.sequence.is_empty; }
-object* link_obj(def* def) { return (object*)&def->primitives.sequence.link; }
-object* sequence_length_obj(def* def) { return (object*)&def->primitives.sequence.length; }
-object* sequence_length_recursive_obj(def* def) { return (object*)&def->primitives.sequence.length_recursive; }
-object* sequence_length_recursive_shallow_obj(def* def) { return (object*)&def->primitives.sequence.length_recursive_shallow; }
-object* perform_array_copy_obj(def* def) { return (object*)&def->primitives.sequence.perform_array_copy; }
-object* copy_to_array_obj(def* def) { return (object*)&def->primitives.sequence.copy_to_array; }
-object* to_array_obj(def* def) { return (object*)&def->primitives.sequence.to_array; }
-object* perform_join_obj(def* def) { return (object*)&def->primitives.sequence.perform_join; }
-object* join_obj(def* def) { return (object*)&def->primitives.sequence.join; }
-object* perform_flatten_obj(def* def) { return (object*)&def->primitives.sequence.perform_flatten; }
-object* flatten_obj(def* def) { return (object*)&def->primitives.sequence.flatten; }
-object* perform_reverse_to_array_obj(def* def) { return (object*)&def->primitives.sequence.perform_reverse_to_array; }
-object* reverse_to_array_obj(def* def) { return (object*)&def->primitives.sequence.reverse_to_array; }
-object* primitive_join_obj(def* def) { return (object*)&def->primitives.sequence.join; }
+object* empty_list_obj(def* def) { return (object*)&def->sequence.empty_list; }
+object* empty_array_link_obj(def* def) { return (object*)&def->sequence.empty_array_link; }
+object* is_empty_obj(def* def) { return (object*)&def->sequence.primitives.is_empty; }
+object* link_obj(def* def) { return (object*)&def->sequence.primitives.link; }
+object* sequence_length_obj(def* def) { return (object*)&def->sequence.primitives.length; }
+object* sequence_length_recursive_obj(def* def) { return (object*)&def->sequence.primitives.length_recursive; }
+object* sequence_length_recursive_shallow_obj(def* def) { return (object*)&def->sequence.primitives.length_recursive_shallow; }
+object* perform_array_copy_obj(def* def) { return (object*)&def->sequence.primitives.perform_array_copy; }
+object* copy_to_array_obj(def* def) { return (object*)&def->sequence.primitives.copy_to_array; }
+object* to_array_obj(def* def) { return (object*)&def->sequence.primitives.to_array; }
+object* perform_join_obj(def* def) { return (object*)&def->sequence.primitives.perform_join; }
+object* join_obj(def* def) { return (object*)&def->sequence.primitives.join; }
+object* perform_flatten_obj(def* def) { return (object*)&def->sequence.primitives.perform_flatten; }
+object* flatten_obj(def* def) { return (object*)&def->sequence.primitives.flatten; }
+object* perform_reverse_to_array_obj(def* def) { return (object*)&def->sequence.primitives.perform_reverse_to_array; }
+object* reverse_to_array_obj(def* def) { return (object*)&def->sequence.primitives.reverse_to_array; }
+object* primitive_join_obj(def* def) { return (object*)&def->sequence.primitives.join; }
 
 object* identity_obj(def* def) { return (object*)&def->primitives.common.identity; }
 object* sort_mutate_obj(def* def) { return (object*)&def->primitives.sorting.sort_mutate; }
@@ -107,6 +108,7 @@ object* bracket_closing_obj(def* def, bracket_type type) { return (object*)&def-
 object* print_obj(def* def) { return (object*)&def->print.print; }
 object* print_type_obj(def* def) { return (object*)&def->print.print_type; }
 object* print_with_type_obj(def* def) { return (object*)&def->print.print_with_type; }
+object* print_expression_with_type_obj(def* def) { return (object*)&def->print.print_expression_with_type; }
 object* print_string_obj(def* def) { return (object*)&def->print.string; }
 object* print_by_type_obj(def* def, object_type type) { return (object*)&def->print.by_type[type]; }
 object* print_expression_by_type_obj(def* def, object_type type) { return (object*)&def->print.syntax_by_type[type]; }
@@ -148,7 +150,7 @@ static void init_type_names() {
     type_names[type_boolean] = "boolean";
     type_names[type_continuation] = "continuation";
     type_names[type_continuation_call] = "continuation-call";
-    type_names[type_empty] = "empty-sequence";
+    type_names[type_empty_list] = "empty-list";
     type_names[type_environment] = "environment";
     type_names[type_environment_position] = "environment-position";
     type_names[type_error] = "error";
@@ -177,9 +179,10 @@ static void init_logical_types(logical_type* types) {
     types[type_boolean] = logical_type_boolean;
     types[type_string] = logical_type_string;
     types[type_symbol] = logical_type_symbol;
-    types[type_empty] = logical_type_sequence;
-    types[type_list] = logical_type_sequence;
-    types[type_array_link] = logical_type_sequence;
+    types[type_empty_list] = logical_type_list;
+    types[type_list] = logical_type_list;
+    types[type_array_link] = logical_type_list;
+    types[type_array_internal] = logical_type_array;
     types[type_set] = logical_type_set;
     types[type_type_object] = logical_type_type;
 }
@@ -188,15 +191,14 @@ static void init_syntax_names() {
 	for (syntax_type type = 0; type < syntax_count; type++) {
 		syntax_names[type] = "";
 	}
-
 	syntax_names[syntax_and] = "and";
 	syntax_names[syntax_apply] = "apply";
 	syntax_names[syntax_array] = "array";
-    syntax_names[syntax_atom] = "atom";
 	syntax_names[syntax_if] = "if";
 	syntax_names[syntax_lambda] = "lambda";
 	syntax_names[syntax_let] = "let";
 	syntax_names[syntax_list] = "list";
+    syntax_names[syntax_literal] = "literal";
 	syntax_names[syntax_or] = "or";
     syntax_names[syntax_symbol] = "symbol";
 }
@@ -217,6 +219,7 @@ static void init_typesystem_primitive_type_names() {
         typesystem_primitive_type_names[type] = "";
     }
     char** names = typesystem_primitive_type_names;
+    names[typesystem_primitive_none] = "type-primitive-undefined";
     names[typesystem_primitive_boolean] = "boolean";
     names[typesystem_primitive_string] = "string";
     names[typesystem_primitive_symbol] = "symbol";
@@ -235,9 +238,9 @@ void init_definitions(def* def) {
     init_logical_types(def->logical_types);
 
     init_object(loc_static, type_none, &def->nothing);
-    init_empty(loc_static, &def->empty);
     init_boolean_objects(&def->boolean);
     init_conditional_objects(&def->conditional);
+    init_sequence_objects(&def->sequence);
     init_ordering_objects(&def->ordering);
     init_application_objects(&def->application);
     init_traversal_objects(&def->traverse);
@@ -251,13 +254,12 @@ void init_definitions(def* def) {
     init_repl_objects(&def->repl);
     
     init_application_transforms(def->transforms);
-    init_array_transforms(def->transforms);
-    init_atom_transforms(def->transforms);
     init_boolean_transforms(def->transforms);
     init_conditional_transforms(def->transforms);
+    init_literal_transforms(def->transforms);
+    init_sequence_transforms(def->transforms);
 
     init_common_primitives(&def->primitives.common);
-    init_sequence_primitives(&def->primitives.sequence);
     init_set_primitives(&def->primitives.set);
     init_sorting_primitives(&def->primitives.sorting);
 }

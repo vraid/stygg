@@ -22,7 +22,7 @@ static object* traverse_expression_proc(memory* mem, def* def, object* args, obj
 
     memory_space* stack = mem->stack;
 
-    object* reject_call = alloc_proc_call(stack, traverse_reject_syntax_obj(def), empty_obj(def), cont);
+    object* reject_call = alloc_proc_call(stack, traverse_reject_syntax_obj(def), empty_list_obj(def), cont);
     object* reject_cont = alloc_continuation(stack, reject_call);
     return alloc_proc_call(stack, traverse_accept_any_obj(def), args, reject_cont);
 }
@@ -60,9 +60,9 @@ static object* traverse_sequence_proc(memory* mem, def* def, object* args, objec
 
     memory_space* stack = mem->stack;
 
-    object* array_call = alloc_proc_call(stack, reverse_to_array_obj(def), empty_obj(def), cont);
+    object* array_call = alloc_proc_call(stack, reverse_to_array_obj(def), empty_list_obj(def), cont);
     object* array_cont = alloc_continuation(stack, array_call);
-    return alloc_proc_call(stack, traverse_sequence_element_obj(def), alloc_seq_4(mem->stack, def, empty_obj(def), seq, env, table), array_cont);
+    return alloc_proc_call(stack, traverse_sequence_element_obj(def), alloc_seq_4(mem->stack, def, empty_list_obj(def), seq, env, table), array_cont);
 }
 
 static object* traverse_sequence_element_proc(memory* mem, def* def, object* args, object* cont) {

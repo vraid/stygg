@@ -23,7 +23,9 @@ static object* sort_mutate_proc(memory* mem, def* def, object* args, object* con
         object** space = (object**)(reserve->begin);
         index_t* offsets = (index_t*)(reserve->begin + (length * sizeof(object*)));
 
-        merge_sort(def, length, array_link_data(seq), space, offsets);
+        merge_sort_input input = {array_link_data(seq), space};
+
+        merge_sort(def, length, &input, offsets);
     }
 
     return alloc_continuation_call(stack, cont, seq);
@@ -33,7 +35,7 @@ static object* sort_proc(memory* mem, def* def, object* args, object* cont) {
     capture_1(args, seq);
     memory_space* stack = mem->stack;
     
-    object* mutate_call = alloc_proc_call(stack, sort_mutate_obj(def), empty_obj(def), cont);
+    object* mutate_call = alloc_proc_call(stack, sort_mutate_obj(def), empty_list_obj(def), cont);
     object* mutate_cont = alloc_continuation(stack, mutate_call);
     return alloc_proc_call(stack, copy_to_array_obj(def), args, mutate_cont);
 }
@@ -65,9 +67,9 @@ static object* remove_duplicates_proc(memory* mem, def* def, object* args, objec
     capture_1(args, seq);
     memory_space* stack = mem->stack;
     
-    object* remove_call = alloc_proc_call(stack, remove_duplicates_mutate_obj(def), empty_obj(def), cont);
+    object* remove_call = alloc_proc_call(stack, remove_duplicates_mutate_obj(def), empty_list_obj(def), cont);
     object* remove_cont = alloc_continuation(stack, remove_call);
-    object* sort_call = alloc_proc_call(stack, sort_mutate_obj(def), empty_obj(def), remove_cont);
+    object* sort_call = alloc_proc_call(stack, sort_mutate_obj(def), empty_list_obj(def), remove_cont);
     object* sort_cont = alloc_continuation(stack, sort_call);
     return alloc_proc_call(stack, copy_to_array_obj(def), args, sort_cont);
 }

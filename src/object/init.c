@@ -72,8 +72,8 @@ void init_index(object_loc loc, index_t value, index_type* obj) {
     obj->value = value;
 }
 
-void init_empty(object_loc loc, empty_type* obj) {
-    init_object(loc, type_empty, (object*)obj);
+void init_empty_list(object_loc loc, empty_list_type* obj) {
+    init_object(loc, type_empty_list, (object*)obj);
 }
 
 void init_array_internal(object_loc loc, index_t length, object** values, array_internal* obj) {
@@ -215,6 +215,12 @@ void init_terminate(object_loc loc, return_code return_code, object* value, term
 
 void init_type_object(object_loc loc, type_object* obj) {
     init_object(loc, type_type_object, (object*)obj);
+}
+
+void init_typesystem_expression(object_loc loc, object* value, type_object* obj) {
+    init_type_object(loc, obj);
+    obj->type = typesystem_expression;
+    obj->data.type_expression.value = value;
 }
 
 void init_typesystem_primitive(object_loc loc, typesystem_primitive_type type, type_object* obj) {

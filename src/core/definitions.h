@@ -101,6 +101,13 @@ typedef struct sequence_primitive_objects {
     primitive_proc reverse_to_array;
 } sequence_primitive_objects;
 
+typedef struct sequence_objects {
+    empty_list_type empty_list;
+    array_internal empty_array_internal;
+    array_link empty_array_link;
+    sequence_primitive_objects primitives;
+} sequence_objects;
+
 typedef struct sorting_primitive_objects {
     primitive_proc sort_mutate;
     primitive_proc sort;
@@ -115,7 +122,6 @@ typedef struct set_primitive_objects {
 
 typedef struct primitive_objects {
     common_primitive_objects common;
-    sequence_primitive_objects sequence;
     set_primitive_objects set;
     sorting_primitive_objects sorting;
 } primitive_objects;
@@ -127,6 +133,7 @@ typedef struct print_objects {
     primitive_proc print;
     primitive_proc print_type;
     primitive_proc print_with_type;
+    primitive_proc print_expression_with_type;
     primitive_proc string;
     primitive_proc by_type[type_count];
     primitive_proc syntax_by_type[type_count];
@@ -167,12 +174,12 @@ typedef struct def {
     bytecount default_stack_req;
     memory_size default_memory_req;
     object nothing;
-    empty_type empty;
     primitive_syntax syntax[syntax_count];
     transform_struct transforms[phase_count];
     logical_type logical_types[type_count];
     boolean_objects boolean;
     conditional_objects conditional;
+    sequence_objects sequence;
     ordering_objects ordering;
     application_objects application;
     traversal_objects traverse;
@@ -211,7 +218,8 @@ object* or_element_obj(def* def);
 
 object* if_return_obj(def* def);
 
-object* empty_obj(def* def);
+object* empty_list_obj(def* def);
+object* empty_array_link_obj(def* def);
 object* is_empty_obj(def* def);
 object* link_obj(def* def);
 object* sequence_length_obj(def* def);
@@ -260,6 +268,7 @@ object* bracket_closing_obj(def* def, bracket_type type);
 object* print_obj(def* def);
 object* print_type_obj(def* def);
 object* print_with_type_obj(def* def);
+object* print_expression_with_type_obj(def* def);
 object* print_string_obj(def* def);
 object* print_by_type_obj(def* def, object_type type);
 object* print_expression_by_type_obj(def* def, object_type type);

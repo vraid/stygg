@@ -12,7 +12,10 @@ repl: $(OBJECTS) repl-main.c
 test: $(OBJECTS) test-main.c
 	$(CC) $(CFLAGS) -o test $(OBJECTS) ./test-main.c
 
-all: repl test
+typecheck: $(OBJECTS) typecheck-main.c
+	$(CC) $(CFLAGS) -o typecheck-main $(OBJECTS) ./typecheck-main.c
+
+all: repl test typecheck
 
 clean:
-	rm -f src/*/*.o repl test
+	rm -f src/*/*.o repl test typecheck

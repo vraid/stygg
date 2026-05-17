@@ -3,6 +3,6 @@
 
 #include "core/definitions.h"
 
-void init_sequence_primitives(sequence_primitive_objects* result);
+void init_sequence_objects(sequence_objects* result);
 
 #endif

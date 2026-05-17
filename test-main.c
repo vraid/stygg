@@ -27,12 +27,12 @@ static int test_sequence_comparison(memory_space* keep, memory* mem, def* def) {
     object* true = true_obj(def);
     object* a = alloc_seq_1(stack, def, true);
     object* b = alloc_seq_2(stack, def, false, false);
-    object* c = alloc_seq_2(stack, def, false, empty_obj(def));
+    object* c = alloc_seq_2(stack, def, false, empty_list_obj(def));
     object* d = alloc_seq_2(stack, def, true, b);
     object* e = alloc_seq_2(stack, def, true, alloc_seq_2(stack, def, false, false));
     return
         (0 == compare(def, a, alloc_seq_1(stack, def, true))) &&
-        (1 == compare(def, a, empty_obj(def))) &&
+        (1 == compare(def, a, empty_list_obj(def))) &&
         (1 == compare(def, b, a)) &&
         (-1 == compare(def, a, b)) &&
         (1 == compare(def, c, b)) &&
@@ -58,14 +58,14 @@ static int test_string_comparison(memory_space* keep, memory* mem, def* def) {
 static int test_sorting(memory_space* keep, memory* mem, def* def) {
     object* a = alloc_string(keep, "abc");
     object* x = alloc_string(keep, "xyz");
-    object* sorted_values[5] = {false_obj(def), true_obj(def), a, x, empty_obj(def)};
+    object* sorted_values[5] = {false_obj(def), true_obj(def), a, x, empty_list_obj(def)};
     object* sorted = alloc_array_link(keep, 0, 5, alloc_array_internal(keep, 5, sorted_values));
     
     memory_space* stack = mem->stack;
     
-    object* values[5] = {empty_obj(def), true_obj(def), a, false_obj(def), x};
+    object* values[5] = {empty_list_obj(def), true_obj(def), a, false_obj(def), x};
     object* unsorted = alloc_array_link(stack, 0, 5, alloc_array_internal(stack, 5, values));
-    object* return_call = alloc_proc_call(stack, return_obj(def), empty_obj(def), nothing_obj(def));
+    object* return_call = alloc_proc_call(stack, return_obj(def), empty_list_obj(def), nothing_obj(def));
     object* return_cont = alloc_continuation(stack, return_call);
     object* eval_call = alloc_proc_call(stack, primitive_sort_obj(def), alloc_seq_1(stack, def, unsorted), return_cont);
     object* root = eval_call;
@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
     init_memory_space(&reserve, loc_heap, 16 * mb);
     memory_traverse* traverse_table[type_count];
     init_traversal_table(traverse_table);
-    object* mutations = empty_obj(def);
+    object* mutations = empty_list_obj(def);
     memory memory = {traverse_table, &stack, &heap, &reserve, mutations, 0};
     memory_space keep = empty_memory_space();
     init_memory_space(&keep, loc_static, 16 * mb);

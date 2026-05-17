@@ -7,11 +7,11 @@
 #include "util/ignore.h"
 
 object* alloc_seq_1(memory_space* space, def* def, object* a) {
-    return alloc_list(space, a, empty_obj(def));
+    return alloc_list(space, a, empty_list_obj(def));
 }
 
 object* alloc_seq_2(memory_space* space, def* def, object* a, object* b) {
-    return alloc_list(space, a, alloc_list(space, b, empty_obj(def)));
+    return alloc_list(space, a, alloc_list(space, b, empty_list_obj(def)));
 }
 
 object* alloc_seq_3(memory_space* space, def* def, object* a, object* b, object* c) {

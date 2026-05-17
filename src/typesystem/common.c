@@ -3,6 +3,8 @@
 #include "core/definitions.h"
 #include "core/objects.h"
 #include "object/init.h"
+#include "sequence/destructure.h"
+#include "util/ignore.h"
 
 void init_typesystem_objects(typesystem_objects* result) {
     init_type_object(loc_static, &result->typesystem_none);

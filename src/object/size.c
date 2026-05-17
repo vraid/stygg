@@ -65,7 +65,7 @@ bytecount object_size(object* obj) {
         case type_string_stream: return string_stream_size();
         case type_terminate: return terminate_size();
         case type_type_object: return type_object_size();
-        case type_empty:
+        case type_empty_list:
         case type_none:
         case type_count: {}
     }
