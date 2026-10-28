@@ -7,15 +7,15 @@
 
 #include <string.h>
 
-void merge_sort_multiple(def* def, index_t count, int input_count, merge_sort_input** input, index_t* offsets) {
+void merge_sort_multiple(defs* def, index_t count, int input_count, merge_sort_input* input, index_t* offsets) {
     if (count <= 1) {
         return;
     }
     object** arr[input_count];
     object** space[input_count];
     for (int p = 0; p < input_count; p++) {
-        arr[p] = input[p]->initial;
-        space[p] = input[p]->empty_space;
+        arr[p] = input[p].initial;
+        space[p] = input[p].empty_space;
         memcpy(space[p], arr[p], count * sizeof(object*));
     }
     offsets[0] = 0;
@@ -117,6 +117,6 @@ void merge_sort_multiple(def* def, index_t count, int input_count, merge_sort_in
     }
 }
 
-void merge_sort(def* def, index_t count, merge_sort_input* input, index_t* offsets) {
-    merge_sort_multiple(def, count, 1, &input, offsets);
+void merge_sort(defs* def, index_t count, merge_sort_input* input, index_t* offsets) {
+    merge_sort_multiple(def, count, 1, input, offsets);
 }

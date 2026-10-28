@@ -8,49 +8,45 @@
 #include "memory/types.h"
 #include "object/alloc.h"
 #include "object/init.h"
-#include "sequence/alloc.h"
-#include "sequence/destructure.h"
-#include "sequence/generic.h"
+#include "collection/destructure.h"
+#include "collection/list.h"
 #include "util/ignore.h"
 
-static object* validate_if_proc(memory* mem, def* def, object* args, object* cont) {
-    ignore_1(def);
-    capture_3(args, expr, env, table);
-    memory_space* stack = mem->stack;
+static object* normalise_if_proc(procmem* mem, defs* def, context* context) {
+    capture_3(context->args, expr, env, table);
+    memory_space* main = mem->main;
 
     if (sequence_length(expression_value(expr)) != 3) {
-        return alloc_error(stack, cont, alloc_string(stack, "invalid if syntax"));
+        return alloc_error(main, context->cont, alloc_string(main, "invalid if syntax"));
     }
     else {
-        return alloc_continuation_call(stack, cont, expr);
+        return alloc_proc_call(main, normalise_uniform_obj(def), context->args, context->cont);
     }
 }
 
-static object* eval_if_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_3(args, expr, env, table);
+static object* eval_if_proc(procmem* mem, defs* def, context* context) {
+    capture_3(context->args, expr, env, table);
     capture_3(expression_value(expr), cond, a, b);
-    memory_space* stack = mem->stack;
+    memory_space* main = mem->main;
 
-    object* eval_call = alloc_proc_call(stack, traverse_expression_obj(def), alloc_seq_2(mem->stack, def, env, table), cont);
-    object* eval_cont = alloc_continuation(stack, eval_call);
-    object* return_call = alloc_proc_call(stack, if_return_obj(def), alloc_seq_3(mem->stack, def, a, b, table), eval_cont);
-    object* return_cont = alloc_continuation(stack, return_call);
-    return alloc_proc_call(stack, traverse_expression_obj(def), alloc_seq_3(mem->stack, def, cond, env, table), return_cont);
+    object* eval_call = alloc_cont_proc_call(main, traverse_expression_obj(def), alloc_array_2(main, env, table), context->cont);
+    object* return_call = alloc_cont_proc_call(main, if_return_obj(def), alloc_array_3(main, a, b, table), eval_call);
+    return alloc_proc_call(main, traverse_expression_obj(def), alloc_array_3(main, cond, env, table), return_call);
 }
 
-static object* eval_if_return_proc(memory* mem, def* def, object* args, object* cont) {
+static object* eval_if_return_proc(procmem* mem, defs* def, context* context) {
     ignore_1(def);
-    capture_4(args, res, a, b, table);
-    memory_space* stack = mem->stack;
+    capture_4(context->args, res, a, b, table);
+    memory_space* main = mem->main;
 
-    return alloc_continuation_call(stack, cont, is_false(res) ? b : a);
+    return alloc_cont_call(main, context->cont, is_false(res) ? b : a);
 }
 
 void init_conditional_objects(conditional_objects* result) {
-    init_primitive_proc(loc_static, eval_if_return_proc, &result->if_return);
+    init_procedure(loc_static, "eval-if-return", &eval_if_return_proc, &result->if_return);
 }
 
 void init_conditional_transforms(transform_struct* transforms) {
-    init_primitive_proc(loc_static, validate_if_proc, &transforms[phase_validate].syntax[syntax_if]);
-    init_primitive_proc(loc_static, eval_if_proc, &transforms[phase_eval].syntax[syntax_if]);
+    init_procedure(loc_static, "normalise-if", &normalise_if_proc, &transforms[phase_normal].syntax[syntax_if]);
+    init_procedure(loc_static, "eval-if", &eval_if_proc, &transforms[phase_eval].syntax[syntax_if]);
 }

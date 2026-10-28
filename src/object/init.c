@@ -3,15 +3,10 @@
 #include "core/definitions.h"
 #include "core/objects.h"
 #include "core/structs.h"
-#include "sequence/array.h"
+#include "collection/array.h"
 #include "util/ignore.h"
 
 #include <string.h>
-
-static memory_size default_proc_memory_req(memory* mem, def* def, object* args) {
-    ignore_2(mem, args);
-    return default_memory_req(def);
-}
 
 void init_object(object_loc loc, object_type type, object* obj) {
     obj->loc = loc;
@@ -19,11 +14,10 @@ void init_object(object_loc loc, object_type type, object* obj) {
     obj->forward_reference = NULL;
 }
 
-void init_expression(object_loc loc, bracket_type brackets, syntax_type syntax, object* type, object* value, expression* obj) {
+void init_expression(object_loc loc, bracket_type brackets, syntax_type syntax, object* value, expression* obj) {
     init_object(loc, type_expression, (object*)obj);
     obj->brackets = brackets;
     obj->syntax = syntax;
-    obj->type = type;
     obj->value = value;
 }
 
@@ -76,25 +70,26 @@ void init_empty_list(object_loc loc, empty_list_type* obj) {
     init_object(loc, type_empty_list, (object*)obj);
 }
 
-void init_array_internal(object_loc loc, index_t length, object** values, array_internal* obj) {
-    init_object(loc, type_array_internal, (object*)obj);
+void init_array(object_loc loc, index_t length, array* obj) {
+    init_object(loc, type_array, (object*)obj);
     obj->length = length;
-    memcpy(array_internal_data((object*)obj), values, length * sizeof(object*));
 }
 
-void init_array_internal_with_value(object_loc loc, index_t length, object* value, array_internal* obj) {
-    init_object(loc, type_array_internal, (object*)obj);
-    obj->length = length;
-    object** data = array_internal_data((object*)obj);
+void init_array_data(index_t length, object** values, array* obj) {
+    memcpy(array_data((object*)obj), values, length * sizeof(object*));
+}
+
+void init_array_data_uniform(index_t length, object* value, array* obj) {
+    object** data = array_data((object*)obj);
     for (index_t n = 0; n < length; n++) {
         data[n] = value;
     }
 }
 
-void init_array_link(object_loc loc, index_t start, index_t length, object* array, array_link* obj) {
+void init_array_link(object_loc loc, index_t start, object* array, array_link* obj) {
     init_object(loc, type_array_link, (object*)obj);
     obj->start = start;
-    obj->length = length;
+    obj->length = array_length(array) - start;
     obj->array = array;
 }
 
@@ -110,49 +105,55 @@ void init_list(object_loc loc, object* first, object* rest, list_type* obj) {
     obj->rest = rest;
 }
 
-void init_set(object_loc loc, object* array, set_type* obj) {
+void init_hash_table(object_loc loc, uint shift, index_t element_count, object* arrays, hash_table* obj) {
+    init_object(loc, type_hash_table, (object*)obj);
+    obj->shift = shift;
+    obj->element_count = element_count;
+    obj->arrays = arrays;
+}
+
+void init_assoc(object_loc loc, object* table, assoc_type* obj) {
+    init_object(loc, type_assoc, (object*)obj);
+    obj->table = table;
+}
+
+void init_set(object_loc loc, object* table, set_type* obj) {
     init_object(loc, type_set, (object*)obj);
-    obj->array = array;
+    obj->table = table;
 }
 
-void init_binding(object_loc loc, object* name, object* value, binding* obj) {
-    init_object(loc, type_binding, (object*)obj);
-    obj->name = name;
-    obj->value = value;
-}
-
-void init_environment(object_loc loc, object* bindings, environment* obj) {
+void init_environment(object_loc loc, object* values, object* bindings, environment* obj) {
     init_object(loc, type_environment, (object*)obj);
+    obj->values = values;
     obj->bindings = bindings;
 }
 
-void init_environment_position(object_loc loc, int index, environment_position* obj) {
+void init_environment_position(object_loc loc, index_t a, index_t b, environment_position* obj) {
     init_object(loc, type_environment_position, (object*)obj);
-    obj->index = index;
+    obj->a = a;
+    obj->b = b;
 }
 
-void init_primitive_proc(object_loc loc, procedure_signature* proc, primitive_proc* obj) {
+void init_memory_request(object_loc loc, memory_size requested, object* call, memory_request* obj) {
+    init_object(loc, type_memory_request, (object*)obj);
+    obj->requested = requested;
+    obj->call = call;
+}
+
+void init_procedure(object_loc loc, char* name, procedure_signature* proc, primitive_proc* obj) {
     init_object(loc, type_primitive_proc, (object*)obj);
+    obj->name = name;
     obj->proc = proc;
-    obj->memory_req = &default_proc_memory_req;
 }
 
-void init_primitive_proc_with_memory_req(
-    object_loc loc,
-    procedure_signature* proc,
-    memory_req_signature* memory_req,
-    primitive_proc* obj)
-{
-    init_primitive_proc(loc, proc, obj);
-    obj->memory_req = memory_req;
-}
-
-void init_primitive_function(object_loc loc, object* proc, primitive_function* obj) {
+void init_function(object_loc loc, object* name, object* proc, object* type, primitive_function* obj) {
     init_object(loc, type_primitive_function, (object*)obj);
+    obj->name = name;
     obj->procedure = proc;
+    obj->type = type;
 }
 
-void init_primitive_syntax(object_loc loc, syntax_type type, primitive_syntax* obj) {
+void init_syntax(object_loc loc, syntax_type type, primitive_syntax* obj) {
     init_object(loc, type_primitive_syntax, (object*)obj);
     obj->type = type;
 }
@@ -162,20 +163,19 @@ void init_transform_table(object_loc loc, phase_type phase, transform_table* obj
     obj->phase = phase;
 }
 
-void init_proc_call(object_loc loc, object* proc, object* arguments, object* continuation, proc_call* obj) {
+void init_procedure_call(object_loc loc, object* proc, object* arguments, object* continuation, proc_call* obj) {
     init_object(loc, type_proc_call, (object*)obj);
     obj->proc = proc;
     obj->arguments = arguments;
     obj->continuation = continuation;
 }
 
-void init_continuation(object_loc loc, char discarding, object* call, continuation* obj) {
+void init_cont(object_loc loc, object* call, continuation* obj) {
     init_object(loc, type_continuation, (object*)obj);
-    obj->discarding = discarding;
     obj->call = call;
 }
 
-void init_continuation_call(object_loc loc, object* continuation, object* value, continuation_call* obj) {
+void init_cont_call(object_loc loc, object* continuation, object* value, continuation_call* obj) {
     init_object(loc, type_continuation_call, (object*)obj);
     obj->continuation = continuation;
     obj->value = value;
@@ -187,8 +187,8 @@ void init_error(object_loc loc, object* continuation, object* message, error* ob
     obj->message = message;
 }
 
-void init_function(object_loc loc, object* environment, object* parameters, object* body, function* obj) {
-    init_object(loc, type_function, (object*)obj);
+void init_lambda(object_loc loc, object* environment, object* parameters, object* body, lambda* obj) {
+    init_object(loc, type_lambda, (object*)obj);
     obj->environment = environment;
     obj->parameters = parameters;
     obj->body = body;
@@ -211,26 +211,4 @@ void init_terminate(object_loc loc, return_code return_code, object* value, term
     init_object(loc, type_terminate, (object*)obj);
     obj->return_code = return_code;
     obj->value = value;
-}
-
-void init_type_object(object_loc loc, type_object* obj) {
-    init_object(loc, type_type_object, (object*)obj);
-}
-
-void init_typesystem_expression(object_loc loc, object* value, type_object* obj) {
-    init_type_object(loc, obj);
-    obj->type = typesystem_expression;
-    obj->data.type_expression.value = value;
-}
-
-void init_typesystem_primitive(object_loc loc, typesystem_primitive_type type, type_object* obj) {
-    init_type_object(loc, obj);
-    obj->type = typesystem_primitive;
-    obj->data.type_primitive.type = type;
-}
-
-void init_typesystem_or(object_loc loc, object* values, type_object* obj) {
-    init_type_object(loc, obj);
-    obj->type = typesystem_or;
-    obj->data.type_or.values = values;
 }

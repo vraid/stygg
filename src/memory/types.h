@@ -12,22 +12,28 @@ typedef struct memory_space {
     object_loc loc;
     bytecount used;
     bytecount size;
+    bytecount buffer;
     char* begin;
 } memory_space;
+
+typedef struct memory_resize {
+    char limit_hit;
+    bytecount last_used;
+} memory_resize;
 
 typedef struct memory {
     memory_traverse** traverse_table;
     memory_space* stack;
     memory_space* heap;
     memory_space* reserve;
-    object* heap_mutations;
-    char resize_limit_hit;
+    bytecount default_proc_req;
+    memory_resize resize;
 } memory;
 
-typedef struct memory_size {
-    bytecount stack;
-    bytecount heap;
-    bytecount reserve;
-} memory_size;
+typedef struct procmem {
+    memory_space* main;
+    memory_space* reserve;
+    bytecount default_proc_req;
+} procmem;
 
 #endif

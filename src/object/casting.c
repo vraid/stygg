@@ -3,6 +3,8 @@
 #include "core/definitions.h"
 #include "core/objects.h"
 #include "core/structs.h"
+#include "core/type-names.h"
+#include "core/types.h"
 
 #include <stdio.h>
 
@@ -15,11 +17,6 @@ void check_type(object_type expected, object* obj) {
 expression* to_expression(object* obj) {
     check_type(type_expression, obj);
     return (expression*)obj;
-}
-
-type_object* to_type_object(object* obj) {
-    check_type(type_type_object, obj);
-    return (type_object*)obj;
 }
 
 read_entry* to_read_entry(object* obj) {
@@ -57,9 +54,9 @@ list_type* to_list(object* obj) {
     return (list_type*)obj;
 }
 
-array_internal* to_array_internal(object* obj) {
-    check_type(type_array_internal, obj);
-    return (array_internal*)obj;
+array* to_array(object* obj) {
+    check_type(type_array, obj);
+    return (array*)obj;
 }
 
 array_link* to_array_link(object* obj) {
@@ -72,14 +69,19 @@ array_element* to_array_element(object* obj) {
     return (array_element*)obj;
 }
 
+hash_table* to_hash_table(object* obj) {
+    check_type(type_hash_table, obj);
+    return (hash_table*)obj;
+}
+
 set_type* to_set(object* obj) {
     check_type(type_set, obj);
     return (set_type*)obj;
 }
 
-binding* to_binding(object* obj) {
-    check_type(type_binding, obj);
-    return (binding*)obj;
+assoc_type* to_assoc(object* obj) {
+    check_type(type_assoc, obj);
+    return (assoc_type*)obj;
 }
 
 environment* to_environment(object* obj) {
@@ -90,6 +92,11 @@ environment* to_environment(object* obj) {
 environment_position* to_environment_position(object* obj) {
     check_type(type_environment_position, obj);
     return (environment_position*)obj;
+}
+
+memory_request* to_memory_request(object* obj) {
+    check_type(type_memory_request, obj);
+    return (memory_request*)obj;
 }
 
 primitive_proc* to_primitive_proc(object* obj) {
@@ -132,9 +139,9 @@ error* to_error(object* obj) {
     return (error*)obj;
 }
 
-function* to_function(object* obj) {
-    check_type(type_function, obj);
-    return (function*)obj;
+lambda* to_lambda(object* obj) {
+    check_type(type_lambda, obj);
+    return (lambda*)obj;
 }
 
 file_stream* to_file_stream(object* obj) {

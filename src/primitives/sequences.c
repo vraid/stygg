@@ -10,298 +10,245 @@
 #include "object/casting.h"
 #include "object/init.h"
 #include "object/size.h"
-#include "sequence/alloc.h"
-#include "sequence/array.h"
-#include "sequence/destructure.h"
-#include "sequence/generic.h"
-#include "sequence/list.h"
-#include "sequence/types.h"
+#include "collection/array.h"
+#include "collection/destructure.h"
+#include "collection/list.h"
+#include "collection/types.h"
 #include "util/ignore.h"
 
 #include <alloca.h>
 #include <string.h>
 
-static memory_size array_memory_req(memory* mem, def* def, index_t length) {
-    bytecount req = array_internal_size(length);
-    bytecount stack_req = default_stack_req(def);
-    if (req + stack_req > mem->stack->size) {
-        memory_size result = {stack_req, req, 0};
-        return result;
-    }
-    else {
-        memory_size result = {req + stack_req, 0, 0};
-        return result;
-    }
+static object* is_empty_proc(procmem* mem, defs* def, context* context) {
+    capture_1(context->args, a);
+
+    return alloc_cont_call(mem->main, context->cont, boolean_obj(def, is_sequence_end(a)));
 }
 
-static memory_size array_memory_req_args(memory* mem, def* def, object* args) {
-    capture_2(args, a, rest);
-    return array_memory_req(mem, def, to_index(a)->value);
-}
-
-static object* is_empty_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_1(args, a);
-    memory_space* stack = mem->stack;
-
-    return alloc_continuation_call(stack, cont, boolean_obj(def, is_sequence_end(a)));
-}
-
-static object* link_proc(memory* mem, def* def, object* args, object* cont) {
+static object* link_proc(procmem* mem, defs* def, context* context) {
     ignore_1(def);
-    capture_2(args, a, b);
-    memory_space* stack = mem->stack;
+    capture_2(context->args, a, b);
+    memory_space* main = mem->main;
 
-    return alloc_continuation_call(stack, cont, alloc_list(stack, a, b));
+    return alloc_cont_call(main, context->cont, alloc_list(main, a, b));
 }
 
-static object* sequence_length_proc(memory* mem, def* def, object* args, object* cont) {
+static object* sequence_length_proc(procmem* mem, defs* def, context* context) {
     ignore_1(def);
-    capture_1(args, seq);
-    memory_space* stack = mem->stack;
+    capture_1(context->args, seq);
+    memory_space* main = mem->main;
 
-    return alloc_continuation_call(stack, cont, alloc_index(stack, sequence_length(seq)));
+    return alloc_cont_call(main, context->cont, alloc_index(main, sequence_length(seq)));
 }
 
-static object* sequence_length_recursive_shallow_proc(memory* mem, def* def, object* args, object* cont) {
+static object* sequence_length_recursive_shallow_proc(procmem* mem, defs* def, context* context) {
     ignore_1(def);
-    capture_1(args, seq);
-    memory_space* stack = mem->stack;
+    capture_1(context->args, seq);
+    memory_space* main = mem->main;
 
-    return alloc_continuation_call(stack, cont, alloc_index(stack, sequence_length_recursive_shallow(seq)));
+    return alloc_cont_call(main, context->cont, alloc_index(main, sequence_length_recursive_shallow(seq)));
 }
 
-static object* sequence_length_recursive_proc(memory* mem, def* def, object* args, object* cont) {
+static object* sequence_length_recursive_proc(procmem* mem, defs* def, context* context) {
     ignore_1(def);
-    capture_1(args, seq);
-    memory_space* stack = mem->stack;
+    capture_1(context->args, seq);
+    memory_space* main = mem->main;
 
-    return alloc_continuation_call(stack, cont, alloc_index(stack, sequence_length_recursive(seq)));
+    return alloc_cont_call(main, context->cont, alloc_index(main, sequence_length_recursive(seq)));
 }
 
-static void copy_into(object** data, index_t* next, object* seq) {
-    while (seq->type == type_list) {
-        data[*next] = list_first(seq);
-        seq = list_rest(seq);
-        (*next)++;
-    }
-    if (seq->type == type_array_link) {
-        index_t length = sequence_length(seq);
-        memcpy(data+*next, array_link_data(seq), length * sizeof(object*));
-        (*next) += length;
-    }
-}
-
-static void copy_into_recursive(object** data, index_t* next, object* obj) {
-    if (!is_sequence(obj)) {
-        data[*next] = obj;
-        (*next)++;
-    }
-    else {
-        while (obj->type == type_list) {
-            copy_into_recursive(data, next, list_first(obj));
-            obj = list_rest(obj);
-        }
-        if (obj->type == type_array_link) {
-            array_link* link = to_array_link(obj);
-            object** link_data = array_link_data(obj);
-            for (index_t n = 0; n < link->length; n++) {
-                copy_into_recursive(data, next, link_data[n]);
-            }
-        }
-    }
-}
-
-static object* perform_array_copy_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_2(args, length_obj, seq);
-    memory_space* stack = mem->stack;
+static object* perform_array_copy_proc(procmem* mem, defs* def, context* context) {
+    capture_2(context->args, length_obj, seq);
+    memory_space* main = mem->main;
 
     index_t length = index_value(length_obj);
     if (length == 0) {
-        return alloc_continuation_call(stack, cont, empty_list_obj(def));
+        return alloc_cont_call(main, context->cont, empty_array_obj(def));
     }
     else {
-        memory_size req = array_memory_req(mem, def, length);
-        char on_heap = is_heap_alloc(&req);
-        memory_space* space = on_heap ? mem->heap : mem->stack;
-        object* internal = alloc_array_internal_with_value(space, length, nothing_obj(def));
-        object** data = array_internal_data(internal);
-
-        index_t next = 0;
-        copy_into(data, &next, seq);
-
-        if (on_heap) {
-            mem->heap_mutations = alloc_list(stack, internal, mem->heap_mutations);
+        memory_size req = array_memory_req(mem, length);
+        if (memory_insufficient(mem, req)) {
+            return alloc_memory_request(main, req, context->call);
         }
-        object* link = alloc_array_link(stack, 0, length, internal);
-        return alloc_continuation_call(stack, cont, link);
+        object* array = alloc_array_with_value(main, length, nothing_obj(def));
+        object** data = array_data(array);
+
+        copy_into(data, 0, seq);
+
+        return alloc_cont_call(main, context->cont, array);
     }
 }
 
-static object* copy_to_array_proc(memory* mem, def* def, object* args, object* cont) {
-    memory_space* stack = mem->stack;
+static object* copy_to_array_proc(procmem* mem, defs* def, context* context) {
+    memory_space* main = mem->main;
 
-    object* copy_call = alloc_proc_call(stack, perform_array_copy_obj(def), args, cont);
-    object* copy_cont = alloc_continuation(stack, copy_call);
-    return alloc_proc_call(stack, sequence_length_obj(def), args, copy_cont);
+    object* copy_call = alloc_cont_proc_call(main, perform_array_copy_obj(def), context->args, context->cont);
+    return alloc_proc_call(main, sequence_length_obj(def), context->args, copy_call);
 }
 
-static object* to_array_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_1(args, seq);
-    memory_space* stack = mem->stack;
+static object* to_array_proc(procmem* mem, defs* def, context* context) {
+    capture_1(context->args, seq);
+    memory_space* main = mem->main;
 
-    if (seq->type == type_array_link) {
-        return alloc_continuation_call(stack, cont, seq);
+    if (seq->type == type_array) {
+        return alloc_cont_call(main, context->cont, seq);
+    }
+    else if (seq->type == type_array_link && to_array_link(seq)->start == 0) {
+        return alloc_cont_call(main, context->cont, array_link_internal(seq));
     }
     else {
-        return alloc_proc_call(stack, copy_to_array_obj(def), args, cont);
+        return alloc_proc_call(main, copy_to_array_obj(def), context->args, context->cont);
     }
 }
 
-static object* perform_join_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_2(args, length_obj, seq);
-    memory_space* stack = mem->stack;
+static object* perform_join_proc(procmem* mem, defs* def, context* context) {
+    capture_2(context->args, length_obj, seq);
+    memory_space* main = mem->main;
 
     index_t length = index_value(length_obj);
     if (length == 0) {
-        return alloc_continuation_call(stack, cont, empty_list_obj(def));
+        return alloc_cont_call(main, context->cont, empty_list_obj(def));
     }
     else {
-        memory_size req = array_memory_req(mem, def, length);
-        char on_heap = is_heap_alloc(&req);
-        memory_space* space = on_heap ? mem->heap : mem->stack;
-        object* internal = alloc_array_internal_with_value(space, length, nothing_obj(def));
-        object** data = array_internal_data(internal);
+        memory_size req = array_memory_req(mem, length);
+        if (memory_insufficient(mem, req)) {
+            return alloc_memory_request(main, req, context->call);
+        }
+        object* array = alloc_array_with_value(main, length, nothing_obj(def));
+        object** data = array_data(array);
 
-        index_t next = 0;
+        index_t offset = 0;
         while (seq->type == type_list) {
-            copy_into(data, &next, list_first(seq));
+            offset = copy_into(data, offset, list_first(seq));
             seq = list_rest(seq);
         }
         if (seq->type == type_array_link) {
             array_link* link = to_array_link(seq);
             object** link_data = array_link_data(seq);
             for (index_t n = 0; n < link->length; n++) {
-                copy_into(data, &next, link_data[n]);
+                offset = copy_into(data, offset, link_data[n]);
             }
         }
 
-        if (on_heap) {
-            mem->heap_mutations = alloc_list(stack, internal, mem->heap_mutations);
-        }
-        object* link = alloc_array_link(stack, 0, length, internal);
-        return alloc_continuation_call(stack, cont, link);
+        return alloc_cont_call(main, context->cont, array);
     }
 }
 
-static object* join_proc(memory* mem, def* def, object* args, object* cont) {
-    memory_space* stack = mem->stack;
+static object* join_proc(procmem* mem, defs* def, context* context) {
+    capture_1(context->args, arr);
+    memory_space* main = mem->main;
 
-    object* copy_call = alloc_proc_call(stack, perform_join_obj(def), args, cont);
-    object* copy_cont = alloc_continuation(stack, copy_call);
-    return alloc_proc_call(stack, sequence_length_recursive_shallow_obj(def), args, copy_cont);
+    index_t length = sequence_length_recursive_shallow(arr);
+    object* length_obj = alloc_index(main, length);
+
+    return alloc_proc_call(main, perform_join_obj(def), alloc_array_2(main, length_obj, arr), context->cont);
 }
 
-static object* perform_flatten_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_2(args, length_obj, seq);
-    memory_space* stack = mem->stack;
+static object* perform_flatten_proc(procmem* mem, defs* def, context* context) {
+    capture_2(context->args, length_obj, seq);
+    memory_space* main = mem->main;
 
     index_t length = index_value(length_obj);
     if (length == 0) {
-        return alloc_continuation_call(stack, cont, empty_list_obj(def));
+        return alloc_cont_call(main, context->cont, empty_list_obj(def));
     }
     else {
-        memory_size req = array_memory_req(mem, def, length);
-        char on_heap = is_heap_alloc(&req);
-        memory_space* space = on_heap ? mem->heap : mem->stack;
-        object* internal = alloc_array_internal_with_value(space, length, nothing_obj(def));
-        object** data = array_internal_data(internal);
-
-        index_t next = 0;
-        copy_into_recursive(data, &next, seq);
-
-        if (on_heap) {
-            mem->heap_mutations = alloc_list(stack, internal, mem->heap_mutations);
+        memory_size req = array_memory_req(mem, length);
+        if (memory_insufficient(mem, req)) {
+            return alloc_memory_request(main, req, context->call);
         }
-        object* link = alloc_array_link(stack, 0, length, internal);
-        return alloc_continuation_call(stack, cont, link);
+        object* array = alloc_array_with_value(main, length, nothing_obj(def));
+        object** data = array_data(array);
+
+        copy_into_recursive(data, 0, seq);
+
+        return alloc_cont_call(main, context->cont, array);
     }
 }
 
-static object* flatten_proc(memory* mem, def* def, object* args, object* cont) {
-    memory_space* stack = mem->stack;
+static object* flatten_proc(procmem* mem, defs* def, context* context) {
+    memory_space* main = mem->main;
 
-    object* copy_call = alloc_proc_call(stack, perform_flatten_obj(def), args, cont);
-    object* copy_cont = alloc_continuation(stack, copy_call);
-    return alloc_proc_call(stack, sequence_length_recursive_obj(def), args, copy_cont);
+    object* copy_call = alloc_cont_proc_call(main, perform_flatten_obj(def), context->args, context->cont);
+    return alloc_proc_call(main, sequence_length_recursive_obj(def), context->args, copy_call);
 }
 
-static object* perform_reverse_to_array_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_2(args, length_obj, seq);
-    memory_space* stack = mem->stack;
+static object* transpose_proc(procmem* mem, defs* def, context* context) {
+    capture_1(context->args, seq);
+    memory_space* main = mem->main;
+
+    if (is_sequence_end(seq)) {
+        return alloc_cont_call(main, context->cont, empty_array_obj(def));
+    }
+    else {
+        index_t width = sequence_length(seq);
+        sequence_split split = alloc_sequence_split(main, def, seq);
+        index_t length = sequence_length(split.first);
+        bytecount byte_req = sizeof(object*) * (width * length) + width * sizeof(array);
+        memory_size req = memory_req_default_stack(mem, byte_req);
+        if (req.main > remaining_memory(main)) {
+            return alloc_memory_request(main, req, context->call);
+        }
+        else {
+            object* transposed = sequence_transpose(mem, def, width, length, seq);
+            return alloc_cont_call(main, context->cont, transposed);
+        }
+    }
+}
+
+static object* perform_reverse_to_array_proc(procmem* mem, defs* def, context* context) {
+    capture_2(context->args, length_obj, seq);
+    memory_space* main = mem->main;
+    memory_space* reserve = mem->reserve;
 
     index_t length = to_index(length_obj)->value;
     if (length == 0) {
-        return alloc_continuation_call(stack, cont, empty_list_obj(def));
+        return alloc_cont_call(main, context->cont, empty_list_obj(def));
     }
     else {
-        memory_size req = array_memory_req(mem, def, length);
-        char on_heap = is_heap_alloc(&req);
-        memory_space* space = on_heap ? mem->heap : mem->stack;
-        object* internal = alloc_array_internal_with_value(space, length, nothing_obj(def));
-        object** data = array_internal_data(internal);
-
-        memory_space iter_space = empty_memory_space();
-        bytecount max_size = sizeof(array_link);
-        init_memory_space_manual(&iter_space, loc_none, max_size, alloca(max_size));
+        memory_size req = array_memory_req(mem, length);
+        if (memory_insufficient(mem, req)) {
+            return alloc_memory_request(main, req, context->call);
+        }
+        object* array = alloc_array_with_value(main, length, nothing_obj(def));
+        object** data = array_data(array);
 
         index_t n = length;
         while (!is_sequence_end(seq)) {
-            iter_space.used = 0;
-            sequence_split split = alloc_sequence_split(&iter_space, def, seq);
+            reserve->used = 0;
+            sequence_split split = alloc_sequence_split(reserve, def, seq);
             data[n-1] = split.first;
             seq = split.rest;
             n -= 1;
         }
 
-        if (on_heap) {
-            mem->heap_mutations = alloc_list(stack, internal, mem->heap_mutations);
-        }
-        object* link = alloc_array_link(stack, 0, length, internal);
-        return alloc_continuation_call(stack, cont, link);
+        return alloc_cont_call(main, context->cont, array);
     }
 }
 
-static object* reverse_to_array_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_1(args, seq);
-    memory_space* stack = mem->stack;
+static object* reverse_to_array_proc(procmem* mem, defs* def, context* context) {
+    capture_1(context->args, seq);
+    memory_space* main = mem->main;
 
-    object* copy_call = alloc_proc_call(stack, perform_reverse_to_array_obj(def), args, cont);
-    object* copy_cont = alloc_continuation(stack, copy_call);
-    return alloc_proc_call(stack, sequence_length_obj(def), args, copy_cont);
+    object* copy_call = alloc_cont_proc_call(main, perform_reverse_to_array_obj(def), context->args, context->cont);
+    return alloc_proc_call(main, sequence_length_obj(def), context->args, copy_call);
 }
 
-static void init_sequence_primitives(sequence_primitive_objects* result) {
-    init_primitive_proc(loc_static, &is_empty_proc, &result->is_empty);
-    init_primitive_proc(loc_static, &link_proc, &result->link);
-    init_primitive_proc(loc_static, &sequence_length_proc, &result->length);
-    init_primitive_proc(loc_static, &sequence_length_recursive_proc, &result->length_recursive);
-    init_primitive_proc(loc_static, &sequence_length_recursive_shallow_proc, &result->length_recursive_shallow);
-    init_primitive_proc(loc_static, &copy_to_array_proc, &result->copy_to_array);
-    init_primitive_proc(loc_static, &join_proc, &result->join);
-    init_primitive_proc(loc_static, &flatten_proc, &result->flatten);
-    init_primitive_proc(loc_static, &to_array_proc, &result->to_array);
-    init_primitive_proc(loc_static, &reverse_to_array_proc, &result->reverse_to_array);
+void init_sequence_primitives(sequence_primitive_objects* result) {
+    init_procedure(loc_static, "sequence-empty?", &is_empty_proc, &result->is_empty);
+    init_procedure(loc_static, "sequence-link", &link_proc, &result->link);
+    init_procedure(loc_static, "sequence-length", &sequence_length_proc, &result->length);
+    init_procedure(loc_static, "sequence-length-recursive", &sequence_length_recursive_proc, &result->length_recursive);
+    init_procedure(loc_static, "sequence-length-shallow-recursive", &sequence_length_recursive_shallow_proc, &result->length_recursive_shallow);
+    init_procedure(loc_static, "sequence-copy-to-array", &copy_to_array_proc, &result->copy_to_array);
+    init_procedure(loc_static, "sequence-join", &join_proc, &result->join);
+    init_procedure(loc_static, "sequence-flatten", &flatten_proc, &result->flatten);
+    init_procedure(loc_static, "sequence-to-array", &to_array_proc, &result->to_array);
+    init_procedure(loc_static, "sequence-reverse-to-array", &reverse_to_array_proc, &result->reverse_to_array);
+    init_procedure(loc_static, "sequence-transpose", &transpose_proc, &result->transpose);
 
-    init_primitive_proc_with_memory_req(loc_static, &perform_array_copy_proc, &array_memory_req_args, &result->perform_array_copy);
-    init_primitive_proc_with_memory_req(loc_static, &perform_join_proc, &array_memory_req_args, &result->perform_join);
-    init_primitive_proc_with_memory_req(loc_static, &perform_flatten_proc, &array_memory_req_args, &result->perform_flatten);
-    init_primitive_proc_with_memory_req(loc_static, &perform_reverse_to_array_proc, &array_memory_req_args, &result->perform_reverse_to_array);
-}
-
-void init_sequence_objects(sequence_objects* result) {
-    init_empty_list(loc_static, &result->empty_list);
-    object** values = NULL;
-    init_array_internal(loc_static, 0, values, &result->empty_array_internal);
-    init_array_link(loc_static, 0, 0, (object*)&result->empty_array_internal, &result->empty_array_link);
-    init_sequence_primitives(&result->primitives);
+    init_procedure(loc_static, "sequence-copy-to-array-perform", &perform_array_copy_proc, &result->perform_array_copy);
+    init_procedure(loc_static, "sequence-join-perform", &perform_join_proc, &result->perform_join);
+    init_procedure(loc_static, "sequence-flatten-perform", &perform_flatten_proc, &result->perform_flatten);
+    init_procedure(loc_static, "sequence-reverse-to-array-perform", &perform_reverse_to_array_proc, &result->perform_reverse_to_array);
 }

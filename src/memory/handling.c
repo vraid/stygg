@@ -7,34 +7,33 @@
 #include "memory/util.h"
 #include "object/casting.h"
 #include "object/size.h"
-#include "sequence/array.h"
-#include "sequence/generic.h"
-#include "sequence/list.h"
+#include "collection/array.h"
+#include "collection/list.h"
 #include "util/ignore.h"
 
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
-bytecount remaining_memory(memory_space* space) {
-    return space->size - space->used;
-}
-
 memory_space empty_memory_space() {
-    memory_space result = {loc_none, 0, 0, NULL};
+    memory_space result = {loc_none, 0, 0, 0, NULL};
     return result;
 }
 
-void init_memory_space_manual(memory_space* space, object_loc loc, bytecount size, char* begin) {
+void init_memory_space(memory_space* space, object_loc loc, bytecount size, char* begin) {
+    if (begin != NULL) {
+        memset(begin, 0, size);
+    }
     space->loc = loc;
     space->used = 0;
     space->size = size;
+    space->buffer = 0;
     space->begin = begin;
 }
 
-void init_memory_space(memory_space* space, object_loc loc, bytecount size) {
+void realloc_memory_space(memory_space* space, object_loc loc, bytecount size) {
     free(space->begin);
-    init_memory_space_manual(space, loc, size, malloc(size));
+    init_memory_space(space, loc, size, malloc(size));
 }
 
 static void move_object(object* to, object* from, bytecount size) {
@@ -46,6 +45,9 @@ static void move_object(object* to, object* from, bytecount size) {
 }
 
 static void move_if_necessary(memory_space* space, object** obj, object_loc loc) {
+    if ((*obj)->type >= type_count || (*obj)->loc > loc_count) {
+        printf("bad object data at %p, type %u, loc %u\n", (void*)(*obj), (*obj)->type, (*obj)->loc);
+    }
 	if ((*obj)->loc <= loc) {
         bytecount size = object_size(*obj);
         object* target = (object*)(space->begin + space->used);
@@ -84,9 +86,9 @@ static void traverse_symbol(memory_space* space, object* obj, object_loc loc) {
 	move_if_necessary(space, &cast->name, loc);
 }
 
-static void traverse_array_internal(memory_space* space, object* obj, object_loc loc) {
-    array_internal* cast = to_array_internal(obj);
-    object** data = array_internal_data(obj);
+static void traverse_array(memory_space* space, object* obj, object_loc loc) {
+    array* cast = to_array(obj);
+    object** data = array_data(obj);
     for (bytecount n = 0; n < cast->length; n++) {
         move_if_necessary(space, data+n, loc);
     }
@@ -100,7 +102,7 @@ static void traverse_array_link(memory_space* space, object* obj, object_loc loc
 static void traverse_array_element(memory_space* space, object* obj, object_loc loc) {
     array_element* cast = to_array_element(obj);
     move_if_necessary(space, &cast->array, loc);
-    object** data = array_internal_data(cast->array);
+    object** data = array_data(cast->array);
     move_if_necessary(space, data+cast->index, loc);
 }
 
@@ -110,24 +112,35 @@ static void traverse_list(memory_space* space, object* obj, object_loc loc) {
     move_if_necessary(space, &cast->rest, loc);
 }
 
-static void traverse_set(memory_space* space, object* obj, object_loc loc) {
-    set_type* cast = to_set(obj);
-    move_if_necessary(space, &cast->array, loc);
+static void traverse_hash_table(memory_space* space, object* obj, object_loc loc) {
+    hash_table* cast = to_hash_table(obj);
+    move_if_necessary(space, &cast->arrays, loc);
 }
 
-static void traverse_binding(memory_space* space, object* obj, object_loc loc) {
-    binding* cast = to_binding(obj);
-    move_if_necessary(space, &cast->name, loc);
-    move_if_necessary(space, &cast->value, loc);
+static void traverse_set(memory_space* space, object* obj, object_loc loc) {
+    set_type* cast = to_set(obj);
+    move_if_necessary(space, &cast->table, loc);
+}
+
+static void traverse_assoc(memory_space* space, object* obj, object_loc loc) {
+    assoc_type* cast = to_assoc(obj);
+    move_if_necessary(space, &cast->table, loc);
 }
 
 static void traverse_environment(memory_space* space, object* obj, object_loc loc) {
     environment* cast = to_environment(obj);
+    move_if_necessary(space, &cast->values, loc);
     move_if_necessary(space, &cast->bindings, loc);
 }
 
-static void traverse_primitive_function(memory_space* space, object* obj, object_loc loc) {
+static void traverse_memory_request(memory_space* space, object* obj, object_loc loc) {
+    ignore_3(space, obj, &loc);
+    printf("traversing memory request, we should never arrive here\n");
+}
+
+static void traverse_function(memory_space* space, object* obj, object_loc loc) {
     primitive_function* cast = to_primitive_function(obj);
+    move_if_necessary(space, &cast->name, loc);
     move_if_necessary(space, &cast->procedure, loc);
 }
 
@@ -161,8 +174,8 @@ static void traverse_error(memory_space* space, object* obj, object_loc loc) {
     move_if_necessary(space, &cast->message, loc);
 }
 
-static void traverse_function(memory_space* space, object* obj, object_loc loc) {
-    function* cast = to_function(obj);
+static void traverse_lambda(memory_space* space, object* obj, object_loc loc) {
+    lambda* cast = to_lambda(obj);
     move_if_necessary(space, &cast->environment, loc);
     move_if_necessary(space, &cast->parameters, loc);
     move_if_necessary(space, &cast->body, loc);
@@ -181,20 +194,22 @@ void init_traversal_table(memory_traverse** table) {
     table[type_read_entry] = &traverse_read_entry;
     table[type_read_table] = &traverse_read_table;
     table[type_symbol] = &traverse_symbol;
-    table[type_array_internal] = &traverse_array_internal;
+    table[type_array] = &traverse_array;
     table[type_array_link] = &traverse_array_link;
     table[type_array_element] = &traverse_array_element;
     table[type_list] = &traverse_list;
+    table[type_hash_table] = &traverse_hash_table;
     table[type_set] = &traverse_set;
-    table[type_binding] = &traverse_binding;
+    table[type_assoc] = &traverse_assoc;
     table[type_environment] = &traverse_environment;
-    table[type_primitive_function] = &traverse_primitive_function;
+    table[type_memory_request] = &traverse_memory_request;
+    table[type_primitive_function] = &traverse_function;
     table[type_transform_table] = &traverse_transform_table;
     table[type_proc_call] = &traverse_proc_call;
     table[type_continuation] = &traverse_continuation;
     table[type_continuation_call] = &traverse_continuation_call;
     table[type_error] = &traverse_error;
-    table[type_function] = &traverse_function;
+    table[type_lambda] = &traverse_lambda;
     table[type_string_stream] = &traverse_string_stream;
 }
 
@@ -202,7 +217,11 @@ void move_living_objects(memory* memory, object** root, memory_size requirement,
     if (loc == loc_heap) {
         loc = loc_heap;
         bytecount min_size = bytecount_max(memory->stack->size, memory->heap->size);
-        bytecount required_heap = bytecount_max((1 + memory->resize_limit_hit) * min_size, memory->stack->used + memory->heap->used);
+        bytecount required_heap = bytecount_max(
+            requirement.reserve,
+            bytecount_max(
+                memory->heap->used + memory->stack->used + requirement.main,
+                (1 + memory->resize.limit_hit) * memory->heap->size));
         bytecount new_size = min_size;
         while (new_size < required_heap) {
             new_size *= 2;
@@ -213,24 +232,17 @@ void move_living_objects(memory* memory, object** root, memory_size requirement,
         memory->heap = tmp;
         memory->heap->used = 0;
         if (new_size > memory->heap->size) {
-            init_memory_space(memory->heap, loc_heap, new_size);
+            realloc_memory_space(memory->heap, loc_heap, new_size);
+            realloc_memory_space(memory->reserve, loc_none, new_size);
         }
+        memory->heap->loc = loc_heap;
+        memory->reserve->loc = loc_none;
     }
     memory_space* space = memory->heap;
     bytecount next = space->used;
-    // traverse mutated objects
-    {
-        object* mutations = memory->heap_mutations;
-        while (!is_sequence_end(mutations)) {
-            object* first = list_first(mutations);
-            (memory->traverse_table[first->type])(space, first, loc);
-            mutations = list_rest(mutations);
-        }
-        memory->heap_mutations = mutations;
-    }
-    // move the root and empty mutations
+    
+    // move the root
     move_if_necessary(space, root, loc);
-    move_if_necessary(space, &memory->heap_mutations, loc);
 
     // traverse all moved objects
     while (next < space->used) {
@@ -238,19 +250,11 @@ void move_living_objects(memory* memory, object** root, memory_size requirement,
         (memory->traverse_table[obj->type])(space, obj, loc);
         next += object_size(obj);
     }
-
-    if (requirement.stack > memory->stack->size) {
-        bytecount new_size = memory->stack->size;
-        while (new_size < requirement.stack) {
-            new_size *= 2;
-        }
-        init_memory_space(memory->stack, loc_stack, new_size);
-    }
-    else {
-        memory->stack->used = 0;
-    }
+    
+    memory->stack->used = 0;
     if (loc == loc_heap) {
         // resize heap at next heap gc when more than half of heap is in use
-        memory->resize_limit_hit = 2 * space->used > space->size;
+        memory->resize.limit_hit = 2 * space->used > space->size;
+        memory->resize.last_used = space->used;
     }
 }

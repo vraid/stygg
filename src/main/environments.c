@@ -8,42 +8,69 @@
 #include "memory/types.h"
 #include "object/alloc.h"
 #include "object/casting.h"
-#include "sequence/generic.h"
+#include "object/init.h"
+#include "collection/array.h"
+#include "collection/list.h"
+#include "collection/destructure.h"
+#include "memory/util.h"
+#include "object/size.h"
+#include "util/ignore.h"
 
-#include <stdlib.h>
-#include <string.h>
-
-object* binding_name(object* obj) {
-    return to_binding(obj)->name;
+object* environment_get(object* values, object* position) {
+    environment_position* pos = to_environment_position(position);
+    object* scope = array_data(values)[pos->a];
+    return array_data(scope)[pos->b];
 }
 
-object* binding_value(object* obj) {
-    return to_binding(obj)->value;
+static object* environment_create(procmem* mem, defs* def, context* context) {
+    ignore_1(def);
+    capture_2(context->args, bindings, values);
+    memory_space* main = mem->main;
+    return alloc_cont_call(main, context->cont, alloc_environment(main, values, bindings));
 }
 
-object* environment_bindings(object* env) {
-    return to_environment(env)->bindings;
+static object* environment_extend(procmem* mem, defs* def, context* context) {
+    capture_3(context->args, current, names, values);
+
+    memory_space* main = mem->main;
+
+    environment* env = to_environment(current);
+    index_t length = sequence_length(env->values);
+
+    object* arr = alloc_array_with_value(main, length+1, nothing_obj(def));
+    object** data = array_data(arr);
+    copy_array_data(data, array_data(env->values), length);
+    data[length] = values;
+
+    object* create_call = alloc_cont_proc_call(main, environment_create_obj(def), alloc_array_1(main, arr), context->cont);
+    return alloc_proc_call(main, environment_extend_bindings_obj(def), alloc_array_3(main, env->bindings, alloc_index(main, length), names), create_call);
 }
 
-object* find_in_environment(def* def, object* env, object* name) {
-    memory_space space = empty_memory_space();
-    unsigned long max_size = sizeof(array_link);
-    init_memory_space_manual(&space, loc_none, max_size, alloca(max_size));
-    char* value = string_value(name);
-    index_t length = string_length(name);
-    object* bindings = environment_bindings(env);
-    while (!is_sequence_end(bindings)) {
-        space.used = 0;
-        sequence_split split = alloc_sequence_split(&space, def, bindings);
-        if (split.first->type != type_binding) {
-            printf("non-binding found in environment: %s, of type: %s\n", value, type_name(split.first->type));
-            return nothing_obj(def);
-        }
-        object* a = binding_name(split.first);
-        if ((string_length(a) == length) && (0 == strcmp(value, string_value(a)))) {
-            return binding_value(split.first);
-        }
-        bindings = split.rest;
+static object* environment_extend_bindings(procmem* mem, defs* def, context* context) {
+    capture_3(context->args, bindings, scope, names);
+
+    memory_space* main = mem->main;
+
+    index_t scope_index = to_index(scope)->value;
+    index_t name_count = sequence_length(names);
+
+    bytecount byte_req = array_size(name_count) + (name_count * environment_position_size());
+
+    memory_size req = memory_req_default_stack(mem, byte_req);
+    ignore_1(&req);
+    memory_space* space = main;
+
+    object* positions = alloc_array_uninitialised(space, name_count);
+    object** pos_data = array_data(positions);
+    for (index_t n = 0; n < name_count; n++) {
+        pos_data[n] = alloc_environment_position(space, scope_index, n);
     }
-    return nothing_obj(def);
+    object* assoc = empty_hash_table_obj(def, 2); // alloc_list(main, alloc_assoc(main, names, positions), bindings);
+    return alloc_proc_call(main, assoc_merge_obj(def), assoc, context->cont);
+}
+
+void init_environment_objects(environment_objects* result) {
+    init_procedure(loc_static, "environment-create", &environment_create, &result->create);
+    init_procedure(loc_static, "environment-extend", &environment_extend, &result->extend);
+    init_procedure(loc_static, "environment-extend-bindings", &environment_extend_bindings, &result->extend_bindings);
 }

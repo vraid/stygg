@@ -4,6 +4,8 @@
 #include "core/definitions.h"
 #include "core/objects.h"
 #include "core/structs.h"
+#include "core/type-names.h"
+#include "core/types.h"
 #include "object/casting.h"
 
 #include <stdio.h>
@@ -12,7 +14,7 @@ FILE* file_stream_file(object* obj) {
     return to_file_stream(obj)->file;
 }
 
-size_t file_stream_position(object* obj) {
+index_t file_stream_position(object* obj) {
 	return to_file_stream(obj)->position;
 }
 
@@ -24,7 +26,7 @@ object* string_stream_string(object* obj) {
 	return to_string_stream(obj)->string;
 }
 
-size_t string_stream_position(object* obj) {
+index_t string_stream_position(object* obj) {
 	return to_string_stream(obj)->position;
 }
 
@@ -41,7 +43,7 @@ void file_stream_unget_input(file_stream* obj) {
 }
 
 int string_stream_get_input(string_stream* obj) {
-	size_t n = obj->position;
+	index_t n = obj->position;
 	object* str = obj->string;
 	obj->position += 1;
 	char stream_end = (n >= string_length(str));

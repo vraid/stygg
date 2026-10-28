@@ -11,83 +11,84 @@
 #include "object/alloc.h"
 #include "object/casting.h"
 #include "object/init.h"
-#include "sequence/alloc.h"
-#include "sequence/destructure.h"
-#include "sequence/generic.h"
-#include "sequence/types.h"
+#include "collection/destructure.h"
+#include "collection/list.h"
+#include "collection/types.h"
 #include "util/ignore.h"
 
-static object* traverse_expression_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_3(args, expr, env, table);
+static object* traverse_expression_proc(procmem* mem, defs* def, context* context) {
+    capture_3(context->args, expr, env, table);
 
-    memory_space* stack = mem->stack;
+    memory_space* main = mem->main;
 
-    object* reject_call = alloc_proc_call(stack, traverse_reject_syntax_obj(def), empty_list_obj(def), cont);
-    object* reject_cont = alloc_continuation(stack, reject_call);
-    return alloc_proc_call(stack, traverse_accept_any_obj(def), args, reject_cont);
+    object* reject_call = alloc_cont_proc_call(main, traverse_reject_syntax_obj(def), empty_list_obj(def), context->cont);
+    return alloc_proc_call(main, traverse_accept_any_obj(def), context->args, reject_call);
 }
 
-static object* traverse_accept_any_proc(memory* mem, def* def, object* args, object* cont) {
+static object* traverse_accept_any_proc(procmem* mem, defs* def, context* context) {
     ignore_1(def);
-    capture_3(args, expr, env, table);
+    capture_3(context->args, expr, env, table);
 
-    return alloc_proc_call(mem->stack, to_transform_table(table)->syntax[expression_syntax(expr)], args, cont);
+    return alloc_proc_call(mem->main, to_transform_table(table)->syntax[expression_syntax(expr)], context->args, context->cont);
 }
 
-static object* traverse_reject_syntax_proc(memory* mem, def* def, object* args, object* cont) {
+static object* traverse_reject_syntax_proc(procmem* mem, defs* def, context* context) {
     ignore_1(def);
-    capture_1(args, a);
+    capture_1(context->args, a);
 
-    memory_space* stack = mem->stack;
+    memory_space* main = mem->main;
     if (a->type == type_expression && expression_value(a)->type == type_primitive_syntax) {
-        return alloc_error(stack, cont, alloc_string(stack, "syntax in non-initial position"));
+        return alloc_error(main, context->cont, alloc_string(main, "syntax in non-initial position"));
     }
-    return alloc_continuation_call(stack, cont, a);
+    return alloc_cont_call(main, context->cont, a);
 }
 
-static object* traverse_make_syntax_proc(memory* mem, def* def, object* args, object* cont) {
+static object* traverse_make_syntax_proc(procmem* mem, defs* def, context* context) {
     ignore_1(def);
-    capture_2(args, a, template);
+    capture_2(context->args, a, template);
+    memory_space* main = mem->main;
 
-    memory_space* stack = mem->stack;
-
-    object* new_expr = alloc_expression(stack, expression_brackets(template), expression_syntax(template), expression_type(template), a);
-    return alloc_continuation_call(stack, cont, new_expr);
+    object* new_expr = alloc_expression(main, expression_syntax(template), a);
+    return alloc_cont_call(main, context->cont, new_expr);
 }
 
-static object* traverse_sequence_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_3(args, seq, env, table);
+static object* traverse_sequence_proc(procmem* mem, defs* def, context* context) {
+    capture_3(context->args, seq, env, table);
+    memory_space* main = mem->main;
 
-    memory_space* stack = mem->stack;
-
-    object* array_call = alloc_proc_call(stack, reverse_to_array_obj(def), empty_list_obj(def), cont);
-    object* array_cont = alloc_continuation(stack, array_call);
-    return alloc_proc_call(stack, traverse_sequence_element_obj(def), alloc_seq_4(mem->stack, def, empty_list_obj(def), seq, env, table), array_cont);
+    object* array_call = alloc_cont_proc_call(main, reverse_to_array_obj(def), empty_list_obj(def), context->cont);
+    return alloc_proc_call(main, traverse_sequence_element_obj(def), alloc_array_4(main, empty_list_obj(def), seq, traverse_expression_obj(def), alloc_array_2(main, env, table)), array_call);
 }
 
-static object* traverse_sequence_element_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_4(args, accum, source, env, table);
+static object* traverse_sequence_custom_proc(procmem* mem, defs* def, context* context) {
+    capture_3(context->args, seq, proc, args);
+    memory_space* main = mem->main;
 
-    memory_space* stack = mem->stack;
+    object* array_call = alloc_cont_proc_call(main, reverse_to_array_obj(def), empty_list_obj(def), context->cont);
+    return alloc_proc_call(main, traverse_sequence_element_obj(def), alloc_array_4(main, empty_list_obj(def), seq, proc, args), array_call);
+}
+
+static object* traverse_sequence_element_proc(procmem* mem, defs* def, context* context) {
+    capture_4(context->args, accum, source, proc, args);
+    memory_space* main = mem->main;
 
     if (is_sequence_end(source)) {
-        return alloc_continuation_call(stack, cont, accum);
+        return alloc_cont_call(main, context->cont, accum);
     }
     else {
-        sequence_split split = alloc_sequence_split(stack, def, source);
-        object* next_call = alloc_proc_call(stack, traverse_sequence_element_obj(def), alloc_seq_3(mem->stack, def, split.rest, env, table), cont);
-        object* next_cont = alloc_continuation(stack, next_call);
-        object* link_call = alloc_proc_call(stack, link_obj(def), alloc_seq_1(mem->stack, def, accum), next_cont);
-        object* link_cont = alloc_continuation(stack, link_call);
-        return alloc_proc_call(stack, traverse_expression_obj(def), alloc_seq_3(mem->stack, def, split.first, env, table), link_cont);
+        sequence_split split = alloc_sequence_split(main, def, source);
+        object* next_call = alloc_cont_proc_call(main, traverse_sequence_element_obj(def), alloc_array_3(main, split.rest, proc, args), context->cont);
+        object* link_call = alloc_cont_proc_call(main, link_obj(def), alloc_array_1(main, accum), next_call);
+        return alloc_proc_call(main, proc, alloc_list(main, split.first, args), link_call);
     }
 }
 
 void init_traversal_objects(traversal_objects* result) {
-    init_primitive_proc(loc_static, &traverse_expression_proc, &result->expression);
-    init_primitive_proc(loc_static, &traverse_accept_any_proc, &result->accept_any);
-    init_primitive_proc(loc_static, &traverse_reject_syntax_proc, &result->reject_syntax);
-    init_primitive_proc(loc_static, &traverse_make_syntax_proc, &result->make_syntax);
-    init_primitive_proc(loc_static, &traverse_sequence_proc, &result->sequence);
-    init_primitive_proc(loc_static, &traverse_sequence_element_proc, &result->sequence_element);
+    init_procedure(loc_static, "traverse-expression", &traverse_expression_proc, &result->expression);
+    init_procedure(loc_static, "traverse-accept-any", &traverse_accept_any_proc, &result->accept_any);
+    init_procedure(loc_static, "traverse-reject-syntax", &traverse_reject_syntax_proc, &result->reject_syntax);
+    init_procedure(loc_static, "traverse-make-syntax", &traverse_make_syntax_proc, &result->make_syntax);
+    init_procedure(loc_static, "traverse-sequence", &traverse_sequence_proc, &result->sequence);
+    init_procedure(loc_static, "traverse-sequence-custom", &traverse_sequence_custom_proc, &result->sequence_custom);
+    init_procedure(loc_static, "traverse-sequence-element", &traverse_sequence_element_proc, &result->sequence_element);
 }

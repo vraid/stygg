@@ -9,49 +9,29 @@
 #include <stddef.h>
 #include <stdio.h>
 
-typedef enum {
-    bracket_none,
-    bracket_round,
-    bracket_square,
-    bracket_curly,
-    bracket_count} bracket_type;
+struct procmem;
 
-typedef enum {
-    return_code_none,
-    return_code_value,
-    return_code_terminate,
-    return_code_count} return_code;
+// only a type placeholder, never instantiated
+typedef struct defs {
+    char placeholder;
+} defs;
 
-struct def;
-struct memory;
-struct memory_size;
+typedef struct context {
+    object* call;
+    object* args;
+    object* cont;
+} context;
 
-typedef object* (procedure_signature)(struct memory*, struct def*, object*, object*);
-typedef struct memory_size (memory_req_signature)(struct memory*, struct def*, object*);
+typedef int (compare_func)(defs*, object*, object*);
+
+typedef object* (procedure_signature)(struct procmem*, defs*, context*);
 
 typedef struct expression {
     object object;
     bracket_type brackets;
     syntax_type syntax;
-    object* type;
     object* value;
 } expression;
-
-typedef struct type_object {
-    object object;
-    typesystem_type type;
-    union {
-        struct {
-            object* value;
-        } type_expression;
-        struct {
-            typesystem_primitive_type type;
-        } type_primitive;
-        struct {
-            object* values;
-        } type_or;
-    } data;
-} type_object;
 
 typedef struct read_entry {
     object object;
@@ -96,10 +76,10 @@ typedef struct list_type {
     object* rest;
 } list_type;
 
-typedef struct array_internal {
+typedef struct array {
     object object;
     index_t length;
-} array_internal;
+} array;
 
 typedef struct array_link {
     object object;
@@ -114,35 +94,51 @@ typedef struct array_element {
     object* array;
 } array_element;
 
+typedef struct hash_table {
+    object object;
+    uint shift;
+    index_t element_count;
+    object* arrays;
+} hash_table;
+
 typedef struct set_type {
     object object;
-    object* array;
+    object* table;
 } set_type;
 
-typedef struct binding {
+typedef struct assoc_type {
     object object;
-    object* name;
-    object* value;
-} binding;
+    object* table;
+} assoc_type;
 
 typedef struct environment {
     object object;
+    object* values;
     object* bindings;
 } environment;
 
 typedef struct environment_position {
     object object;
-    int index;
+    index_t a;
+    index_t b;
 } environment_position;
+
+typedef struct memory_request {
+    object object;
+    memory_size requested;
+    object* call;
+} memory_request;
 
 typedef struct primitive_proc {
     object object;
+    char* name;
     procedure_signature* proc;
-    memory_req_signature* memory_req;
 } primitive_proc;
 
 typedef struct primitive_function {
     object object;
+    object* name;
+    object* type;
     object* procedure;
 } primitive_function;
 
@@ -166,7 +162,6 @@ typedef struct proc_call {
 
 typedef struct continuation {
     object object;
-    char discarding;
     object* call;
 } continuation;
 
@@ -182,24 +177,24 @@ typedef struct error {
     object* message;
 } error;
 
-typedef struct function {
+typedef struct lambda {
     object object;
     object* environment;
     object* parameters;
     object* body;
-} function;
+} lambda;
 
 typedef struct file_stream {
     object object;
     FILE* file;
-    size_t position;
+    index_t position;
 	int last_read_char;
 } file_stream;
 
 typedef struct string_stream {
     object object;
     object* string;
-    size_t position;
+    index_t position;
 } string_stream;
 
 typedef struct terminate {

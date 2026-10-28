@@ -4,58 +4,52 @@
 #include "core/objects.h"
 #include "object/alloc.h"
 #include "object/init.h"
-#include "sequence/alloc.h"
-#include "sequence/destructure.h"
+#include "collection/destructure.h"
 #include "util/ignore.h"
 
-static object* repl_loop(memory* mem, def* def, object* args, object* cont) {
-    ignore_1(args);
-    memory_space* stack = mem->stack;
+static object* repl_loop(procmem* mem, defs* def, context* context) {
+    memory_space* main = mem->main;
 
-//    printf("stack remaining: %llu\n", stack->size - stack->used);
+//    printf("main remaining: %llu\n", main->size - main->used);
 
     object* nothing = nothing_obj(def);
-    object* loop_call = alloc_proc_call(stack, repl_loop_obj(def), nothing, cont);
-    object* loop_cont = alloc_discarding_continuation(stack, loop_call);
-    object* eval_call = alloc_proc_call(stack, repl_eval_obj(def), alloc_list(stack, nothing, nothing), loop_cont);
-    object* eval_cont = alloc_discarding_continuation(stack, eval_call);
-    return alloc_proc_call(stack, repl_print_obj(def), alloc_list(stack, nothing, nothing), eval_cont);
+    object* loop_call = alloc_cont_proc_call_discarding(main, def, repl_loop_obj(def), nothing, context->cont);
+    object* eval_call = alloc_cont_proc_call_discarding(main, def, repl_eval_obj(def), alloc_list(main, nothing, nothing), loop_call);
+    return alloc_proc_call(main, repl_print_obj(def), alloc_list(main, nothing, nothing), eval_call);
 }
 
-static object* repl_read(memory* mem, def* def, object* args, object* cont) {
-    ignore_3(mem, args, cont);
+static object* repl_read(procmem* mem, defs* def, context* context) {
+    ignore_2(mem, context);
     return nothing_obj(def);
 }
 
-static object* repl_eval(memory* mem, def* def, object* args, object* cont) {
-    ignore_1(args);
-    memory_space* stack = mem->stack;
-    return alloc_continuation_call(stack, cont, nothing_obj(def));
+static object* repl_eval(procmem* mem, defs* def, context* context) {
+    memory_space* main = mem->main;
+    return alloc_cont_call(main, context->cont, nothing_obj(def));
 }
 
-static object* repl_print(memory* mem, def* def, object* args, object* cont) {
-    ignore_1(args);
-    memory_space* stack = mem->stack;
-    return alloc_continuation_call(stack, cont, nothing_obj(def));
+static object* repl_print(procmem* mem, defs* def, context* context) {
+    memory_space* main = mem->main;
+    return alloc_cont_call(main, context->cont, nothing_obj(def));
 }
 
-static object* terminate_proc(memory* mem, def* def, object* args, object* cont) {
-    ignore_2(def, cont);
-    capture_1(args, a);
-    return alloc_terminate(mem->stack, return_code_terminate, a);
+static object* terminate_proc(procmem* mem, defs* def, context* context) {
+    ignore_1(def);
+    capture_1(context->args, a);
+    return alloc_terminate(mem->main, return_code_terminate, a);
 }
 
-static object* return_proc(memory* mem, def* def, object* args, object* cont) {
-    ignore_2(def, cont);
-    capture_1(args, a);
-    return alloc_terminate(mem->stack, return_code_value, a);
+static object* return_proc(procmem* mem, defs* def, context* context) {
+    ignore_1(def);
+    capture_1(context->args, a);
+    return alloc_terminate(mem->main, return_code_value, a);
 }
 
 void init_repl_objects(repl_objects* result) {
-    init_primitive_proc(loc_static, &repl_loop, &result->loop);
-    init_primitive_proc(loc_static, &repl_read, &result->read);
-    init_primitive_proc(loc_static, &repl_eval, &result->eval);
-    init_primitive_proc(loc_static, &repl_print, &result->print);
-    init_primitive_proc(loc_static, &terminate_proc, &result->terminate);
-    init_primitive_proc(loc_static, &return_proc, &result->ret);
+    init_procedure(loc_static, "repl-loop", &repl_loop, &result->loop);
+    init_procedure(loc_static, "repl-read", &repl_read, &result->read);
+    init_procedure(loc_static, "repl-eval", &repl_eval, &result->eval);
+    init_procedure(loc_static, "repl-print", &repl_print, &result->print);
+    init_procedure(loc_static, "repl-terminate", &terminate_proc, &result->terminate);
+    init_procedure(loc_static, "repl-return", &return_proc, &result->ret);
 }

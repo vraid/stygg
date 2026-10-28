@@ -1,90 +1,71 @@
 #include "boolean.h"
 
+#include "collection/destructure.h"
+#include "collection/list.h"
 #include "core/definitions.h"
 #include "core/objects.h"
 #include "core/structs.h"
+#include "core/transform.h"
 #include "data/atomic.h"
 #include "data/expressions.h"
+#include "expressions/normalisation.h"
 #include "memory/types.h"
 #include "object/alloc.h"
 #include "object/init.h"
-#include "sequence/alloc.h"
-#include "sequence/destructure.h"
-#include "sequence/generic.h"
 #include "syntax/common.h"
 
-static object* is_false_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_1(args, a);
-    memory_space* stack = mem->stack;
-
-    return alloc_continuation_call(stack, cont, boolean_obj(def, is_false(a)));
-}
-
-static object* is_true_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_1(args, a);
-    memory_space* stack = mem->stack;
-
-    return alloc_continuation_call(stack, cont, boolean_obj(def, is_true(a)));
-}
-
-static object* eval_and_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_3(args, expr, env, table);
-    memory_space* stack = mem->stack;
+static object* eval_and_proc(procmem* mem, defs* def, context* context) {
+    capture_3(context->args, expr, env, table);
+    memory_space* main = mem->main;
 
     object* seq = expression_value(expr);
-    return alloc_proc_call(stack, and_element_obj(def), alloc_seq_4(mem->stack, def, true_obj(def), seq, env, table), cont);
+    return alloc_proc_call(main, and_element_obj(def), alloc_array_4(main, true_obj(def), seq, env, table), context->cont);
 }
 
-static object* eval_and_element_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_4(args, last, seq, env, table);
-    memory_space* stack = mem->stack;
+static object* eval_and_element_proc(procmem* mem, defs* def, context* context) {
+    capture_4(context->args, last, seq, env, table);
+    memory_space* main = mem->main;
 
     if (is_false(last) || is_sequence_end(seq)) {
-        return alloc_continuation_call(stack, cont, last);
+        return alloc_cont_call(main, context->cont, last);
     }
     else {
-        sequence_split split = alloc_sequence_split(stack, def, seq);
-        object* next_call = alloc_proc_call(stack, and_element_obj(def), alloc_seq_3(mem->stack, def, split.rest, env, table), cont);
-        object* next_cont = alloc_continuation(stack, next_call);
-        return alloc_proc_call(stack, traverse_expression_obj(def), alloc_seq_3(mem->stack, def, split.first, env, table), next_cont);
+        sequence_split split = alloc_sequence_split(main, def, seq);
+        object* next_call = alloc_cont_proc_call(main, and_element_obj(def), alloc_array_3(main, split.rest, env, table), context->cont);
+        return alloc_proc_call(main, traverse_expression_obj(def), alloc_array_3(main, split.first, env, table), next_call);
     }
 }
 
-static object* eval_or_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_3(args, expr, env, table);
-    memory_space* stack = mem->stack;
+static object* eval_or_proc(procmem* mem, defs* def, context* context) {
+    capture_3(context->args, expr, env, table);
+    memory_space* main = mem->main;
 
     object* seq = expression_value(expr);
-    return alloc_proc_call(stack, or_element_obj(def), alloc_seq_4(mem->stack, def, false_obj(def), seq, env, table), cont);
+    return alloc_proc_call(main, or_element_obj(def), alloc_array_4(main, false_obj(def), seq, env, table), context->cont);
 }
 
-static object* eval_or_element_proc(memory* mem, def* def, object* args, object* cont) {
-    capture_4(args, last, seq, env, table);
-    memory_space* stack = mem->stack;
+static object* eval_or_element_proc(procmem* mem, defs* def, context* context) {
+    capture_4(context->args, last, seq, env, table);
+    memory_space* main = mem->main;
 
     if (!is_false(last) || is_sequence_end(seq)) {
-        return alloc_continuation_call(stack, cont, last);
+        return alloc_cont_call(main, context->cont, last);
     }
     else {
-        sequence_split split = alloc_sequence_split(stack, def, seq);
-        object* next_call = alloc_proc_call(stack, or_element_obj(def), alloc_seq_3(mem->stack, def, split.rest, env, table), cont);
-        object* next_cont = alloc_continuation(stack, next_call);
-        return alloc_proc_call(stack, traverse_expression_obj(def), alloc_seq_3(mem->stack, def, split.first, env, table), next_cont);
+        sequence_split split = alloc_sequence_split(main, def, seq);
+        object* next_call = alloc_cont_proc_call(main, or_element_obj(def), alloc_array_3(main, split.rest, env, table), context->cont);
+        return alloc_proc_call(main, traverse_expression_obj(def), alloc_array_3(main, split.first, env, table), next_call);
     }
 }
 
 void init_boolean_objects(boolean_objects* result) {
-    init_boolean(loc_static, 0, &result->false);
-    init_boolean(loc_static, 1, &result->true);
-    init_primitive_proc(loc_static, is_false_proc, &result->is_false);
-    init_primitive_proc(loc_static, is_true_proc, &result->is_true);
-    init_primitive_proc(loc_static, eval_and_element_proc, &result->and_element);
-    init_primitive_proc(loc_static, eval_or_element_proc, &result->or_element);
+    init_procedure(loc_static, "eval-and-element", &eval_and_element_proc, &result->and_element);
+    init_procedure(loc_static, "eval-or-element", &eval_or_element_proc, &result->or_element);
 }
 
 void init_boolean_transforms(transform_struct* transforms) {
-    init_primitive_proc(loc_static, expression_identity_proc, &transforms[phase_validate].syntax[syntax_and]);
-    init_primitive_proc(loc_static, expression_identity_proc, &transforms[phase_validate].syntax[syntax_or]);
-    init_primitive_proc(loc_static, eval_and_proc, &transforms[phase_eval].syntax[syntax_and]);
-    init_primitive_proc(loc_static, eval_or_proc, &transforms[phase_eval].syntax[syntax_or]);
+    init_procedure(loc_static, "normalise-and", &normalise_uniform_proc, &transforms[phase_normal].syntax[syntax_and]);
+    init_procedure(loc_static, "normalise-or", &normalise_uniform_proc, &transforms[phase_normal].syntax[syntax_or]);
+    init_procedure(loc_static, "eval-and", &eval_and_proc, &transforms[phase_eval].syntax[syntax_and]);
+    init_procedure(loc_static, "eval-or", &eval_or_proc, &transforms[phase_eval].syntax[syntax_or]);
 }

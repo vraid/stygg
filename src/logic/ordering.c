@@ -4,6 +4,8 @@
 #include "core/definitions.h"
 #include "core/objects.h"
 #include "core/structs.h"
+#include "core/type-names.h"
+#include "core/types.h"
 #include "data/atomic.h"
 #include "data/streams.h"
 #include "data/strings.h"
@@ -14,10 +16,9 @@
 #include "object/casting.h"
 #include "object/init.h"
 #include "object/size.h"
-#include "sequence/alloc.h"
-#include "sequence/destructure.h"
-#include "sequence/array.h"
-#include "sequence/generic.h"
+#include "collection/destructure.h"
+#include "collection/array.h"
+#include "collection/list.h"
 #include "util/ignore.h"
 
 #include <stdlib.h>
@@ -33,28 +34,28 @@ static int compare_index_t(index_t a, index_t b) {
     return (b < a) - (a < b);
 }
 
-static int compare_boolean(def* def, object* a, object* b) {
+static int compare_boolean(defs* def, object* a, object* b) {
     ignore_1(def);
     return compare_char(boolean_value(a), boolean_value(b));
 }
 
-static int compare_string(def* def, object* a, object* b) {
+static int compare_string(defs* def, object* a, object* b) {
     ignore_1(def);
     int res = strcmp(string_value(a), string_value(b));
     return res < 0 ? -1 : (res > 0);
 }
 
-static int compare_symbol(def* def, object* a, object* b) {
+static int compare_symbol(defs* def, object* a, object* b) {
     return compare_string(def, symbol_name(a), symbol_name(b));
 }
 
-static int comparison_error(def* def, object* a, object* b) {
+static int comparison_error(defs* def, object* a, object* b) {
     ignore_2(def, b);
     printf("error, comparison reached for %s\n", type_name(a->type));
     return 0;
 }
 
-static int compare_sequence(def* def, object* a, object* b) {
+static int compare_sequence(defs* def, object* a, object* b) {
     index_t alength = sequence_length(a);
     int lcomp = compare_index_t(alength, sequence_length(b));
     if (lcomp != 0) {
@@ -70,7 +71,7 @@ static int compare_sequence(def* def, object* a, object* b) {
         memory_space space[2];
         for (int n = 0; n < 2; n++) {
             space[n] = empty_memory_space();
-            init_memory_space_manual(space+n, loc_none, max_size, alloca(max_size));
+            init_memory_space(space+n, loc_none, max_size, alloca(max_size));
             split[n] = alloc_sequence_split(space+n, def, objs[n]);
         }
         while (1) {
@@ -90,35 +91,20 @@ static int compare_sequence(def* def, object* a, object* b) {
     }
 }
 
-static int compare_typesystem_primitive_type(def* def, object* a, object* b) {
-    ignore_1(def);
-    typesystem_primitive_type at = to_type_object(a)->data.type_primitive.type;
-    typesystem_primitive_type bt = to_type_object(b)->data.type_primitive.type;
-    return compare_macro(at, bt);
+static int compare_hash_table(defs* def, object* a, object* b) {
+    int countcomp = compare_index_t(to_hash_table(a)->element_count, to_hash_table(b)->element_count);
+    if (countcomp != 0) {
+        return countcomp;
+    }
+    return compare_sequence(def, to_hash_table(a)->arrays, to_hash_table(b)->arrays);
 }
 
-static int compare_typesystem_or_type(def* def, object* a, object* b) {
-    ignore_1(def);
-    return compare(
-        def,
-        to_type_object(a)->data.type_or.values,
-        to_type_object(b)->data.type_or.values);
+static int compare_set(defs* def, object* a, object* b) {
+    return compare(def, to_set(a)->table, to_set(b)->table);
 }
 
-static int compare_typesystem_type(def* def, object* a, object* b) {
-    ignore_1(def);
-    typesystem_type at = to_type_object(a)->type;
-    typesystem_type bt = to_type_object(b)->type;
-    int tcomp = compare_macro(at, bt);
-    if (tcomp != 0) {
-        return tcomp;
-    }
-    else if (a == b) {
-        return 0;
-    }
-    else {
-        return type_comparison_func(def, at)(def, a, b);
-    }
+static int compare_assoc(defs* def, object* a, object* b) {
+    return compare(def, to_assoc(a)->table, to_assoc(b)->table);
 }
 
 void init_ordering_objects(ordering_objects* result) {
@@ -129,26 +115,26 @@ void init_ordering_objects(ordering_objects* result) {
     result->comparison[logical_type_boolean] = &compare_boolean;
     result->comparison[logical_type_string] = &compare_string;
     result->comparison[logical_type_symbol] = &compare_symbol;
-    result->comparison[logical_type_list] = &compare_sequence;
     result->comparison[logical_type_array] = &compare_sequence;
-    result->comparison[logical_type_type] = &compare_typesystem_type;
+    result->comparison[logical_type_list] = &compare_sequence;
+    result->comparison[logical_type_hash_table] = &compare_hash_table;
+    result->comparison[logical_type_set] = &compare_set;
+    result->comparison[logical_type_assoc] = &compare_assoc;
 
     for (typesystem_type type = 0; type < typesystem_type_count; type++) {
         result->type_comparison[type] = &comparison_error;
     }
-    result->type_comparison[typesystem_primitive] = &compare_typesystem_primitive_type;
-    result->type_comparison[typesystem_or] = &compare_typesystem_or_type;
 }
 
-int compare(def* def, object* a, object* b) {
+int compare(defs* def, object* a, object* b) {
+    if (a == b) {
+        return 0;
+    }
     logical_type at = object_type_logical_type(def, a->type);
     logical_type bt = object_type_logical_type(def, b->type);
     int tcomp = compare_macro(at, bt);
     if (tcomp != 0) {
         return tcomp;
-    }
-    else if (a == b) {
-        return 0;
     }
     else {
         return comparison_func(def, at)(def, a, b);

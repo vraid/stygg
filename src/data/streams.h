@@ -7,10 +7,10 @@
 #include <stdio.h>
 
 FILE* file_stream_file(object* obj);
-size_t file_stream_position(object* obj);
+index_t file_stream_position(object* obj);
 int file_stream_last_read_char(object* obj);
 object* string_stream_string(object* obj);
-size_t string_stream_position(object* obj);
+index_t string_stream_position(object* obj);
 
 int file_stream_get_input(file_stream* obj);
 void file_stream_unget_input(file_stream* obj);

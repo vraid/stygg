@@ -5,6 +5,6 @@
 #include "core/objects.h"
 #include "memory/types.h"
 
-return_code main_loop(memory* memory, def* definitions, object** rootptr);
+object* main_loop(memory* memory, defs* definitions, object** rootptr);
 
 #endif

@@ -1,7 +1,9 @@
 #ifndef GUARD_TYPESYSTEM_INFERENCE
 #define GUARD_TYPESYSTEM_INFERENCE
 
-#include "core/definitions.h"
+typedef struct inference_objects {
+    int b;
+} inference_objects;
 
 void init_inference_objects(inference_objects* result);
 
