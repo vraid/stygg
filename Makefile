@@ -13,7 +13,7 @@ test: $(OBJECTS) test-main.c
 	$(CC) $(CFLAGS) -o test $(OBJECTS) ./test-main.c
 
 typecheck: $(OBJECTS) typecheck-main.c
-	$(CC) $(CFLAGS) -o typecheck-main $(OBJECTS) ./typecheck-main.c
+	$(CC) $(CFLAGS) -o typecheck $(OBJECTS) ./typecheck-main.c
 
 all: repl test typecheck
 

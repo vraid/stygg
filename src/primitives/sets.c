@@ -15,10 +15,6 @@
 #include "object/casting.h"
 #include "object/init.h"
 #include "object/size.h"
-#include "util/ignore.h"
-
-#include <stdint.h>
-#include <string.h>
 
 static object* set_contains_proc(procmem* mem, defs* def, context* context) {
     capture_3(context->args, set, key, fallback);

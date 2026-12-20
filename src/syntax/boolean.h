@@ -2,7 +2,7 @@
 #define GUARD_SYNTAX_BOOLEAN
 
 #include "core/structs.h"
-#include "core/transform.h"
+#include "core/transforms.h"
 #include "expressions/normalisation.h"
 
 typedef struct boolean_objects {
@@ -11,6 +11,6 @@ typedef struct boolean_objects {
 } boolean_objects;
 
 void init_boolean_objects(boolean_objects* result);
-void init_boolean_transforms(transform_struct* transforms);
+void init_boolean_syntax(syntax_transform_objects* transforms);
 
 #endif

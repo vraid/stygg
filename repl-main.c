@@ -23,36 +23,36 @@ int main(int argc, char** argv) {
     stack->buffer = 128 * 1024;
     realloc_memory_space(heap, loc_heap, 16 * mb);
     realloc_memory_space(reserve, loc_heap, 16 * mb);
-    memory_traverse* traverse_table[type_count];
-    init_traversal_table(traverse_table);
+    memory_traverse* transform_table[type_count];
+    init_traversal_table(transform_table);
     bytecount default_proc_req = 512;
     memory_resize resize = {0, 0};
-    memory memory = {traverse_table, stack, heap, reserve, default_proc_req, resize};
+    memory memory = {transform_table, stack, heap, reserve, default_proc_req, resize};
 
     printf("stack size: %llu\nheap size: %llu\n", stack->size, memory.heap->size);
 
-    object* env = nothing_obj(def);
+    object* unreachable = nothing_obj(def);
+    object* bindings = nothing_obj(def);
     {
-        object* return_call = alloc_cont_proc_call(stack, terminate_obj(def), empty_array_obj(def), nothing_obj(def));
-        object* env_call = alloc_cont_proc_call(stack, environment_create_obj(def), alloc_array_1(stack, empty_array_obj(def)), return_call);
-        object* binding_call = alloc_default_bindings(stack, def, env_call);
+        object* return_call = alloc_cont_proc_call(stack, terminate_obj(def), empty_array_obj(def), nothing_obj(def), unreachable);
+        object* binding_call = alloc_default_bindings(stack, reserve, def, return_call, unreachable);
         object** root = &binding_call;
         main_loop(&memory, def, root);
-        env = to_terminate(*root)->value;
+        bindings = to_terminate(*root)->value;
     }
+    object* env_values = empty_array_obj(def);
+    object* env_shape = alloc_array_2(stack, alloc_index(stack, -1), alloc_index(stack, 0));
 
     object* read_table = alloc_default_read_table(stack, def);
     
-    object* end_call = alloc_cont_proc_call_discarding(stack, def, terminate_obj(def), alloc_array_1(stack, nothing_obj(def)), nothing_obj(def));
-    object* print_call = alloc_cont_proc_call(stack, print_obj(def), alloc_array_1(stack, stdout_obj(def)), end_call);
+    object* end_cont = alloc_cont_proc_call_discarding(stack, def, terminate_obj(def), alloc_array_1(stack, nothing_obj(def)), unreachable, unreachable);
+    object* print_cont = alloc_cont_proc_call(stack, print_obj(def), alloc_array_1(stack, stdout_obj(def)), end_cont, end_cont);
+    object* on_error = print_cont;
 
-    object* phase_cont = print_call;
-    phase_type phases[2] = {phase_eval, phase_normal};
-    for (int n = 0; n < 2; n++) {
-        phase_cont = alloc_cont_proc_call(stack, traverse_expression_obj(def), alloc_array_2(stack, env, transform_table_obj(def, phases[n])), phase_cont);
-    }
-
-    object* read_call = alloc_proc_call(stack, read_obj(def), alloc_array_2(stack, stdin_obj(def), read_table), phase_cont);
+    object* eval_cont = alloc_cont_proc_call(stack, transform_expression_obj(def), alloc_array_2(stack, env_values, eval_transform_table_obj(def)), print_cont, on_error);
+    object* typecheck_cont = alloc_cont_proc_call(stack, typecheck_return_expression_obj(def), alloc_array_1(stack, env_values), eval_cont, on_error);
+    object* normalise_cont = alloc_cont_proc_call(stack, transform_expression_obj(def), alloc_array_2(stack, alloc_array_2(stack, bindings, env_shape), normalise_transform_table_obj(def)), typecheck_cont, on_error);
+    object* read_call = alloc_proc_call(stack, read_obj(def), alloc_array_2(stack, stdin_obj(def), read_table), normalise_cont, on_error);
     object** root = &read_call;
 
     printf("used stack: %llu\n", stack->used);

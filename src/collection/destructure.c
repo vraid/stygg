@@ -6,6 +6,12 @@
 #include "core/structs.h"
 #include "object/casting.h"
 
+static void check_length(index_t expected, index_t found) {
+    if (expected != found) {
+        printf("array length error, expected %lu, got %lu\n", expected, found);
+    }
+}
+
 void destructure_1(object* obj, object** a) {
     switch (obj->type) {
         case type_list: {
@@ -14,6 +20,7 @@ void destructure_1(object* obj, object** a) {
         }
         case type_array: {
             index_t length = 1;
+            check_length(length, array_length(obj));
             object* target[length];
             copy_from_array(target, obj, length, 0);
             (*a) = target[0];
@@ -22,6 +29,7 @@ void destructure_1(object* obj, object** a) {
         case type_array_link: {
             index_t length = 1;
             object* target[length];
+            check_length(length, sequence_length(obj));
             array_link* link = to_array_link(obj);
             copy_from_array(target, link->array, length, link->start);
             (*a) = target[0];
@@ -44,6 +52,7 @@ void destructure_2(object* obj, object** a, object** b) {
         case type_array: {
             index_t length = 2;
             object* target[length];
+            check_length(length, array_length(obj));
             copy_from_array(target, obj, length, 0);
             (*a) = target[0];
             (*b) = target[1];
@@ -52,6 +61,7 @@ void destructure_2(object* obj, object** a, object** b) {
         case type_array_link: {
             index_t length = 2;
             object* target[length];
+            check_length(length, sequence_length(obj));
             array_link* link = to_array_link(obj);
             copy_from_array(target, link->array, length, link->start);
             (*a) = target[0];
@@ -75,6 +85,7 @@ void destructure_3(object* obj, object** a, object** b, object** c) {
         case type_array: {
             index_t length = 3;
             object* target[length];
+            check_length(length, array_length(obj));
             copy_from_array(target, obj, length, 0);
             (*a) = target[0];
             (*b) = target[1];
@@ -84,6 +95,7 @@ void destructure_3(object* obj, object** a, object** b, object** c) {
         case type_array_link: {
             index_t length = 3;
             object* target[length];
+            check_length(length, sequence_length(obj));
             array_link* link = to_array_link(obj);
             copy_from_array(target, link->array, length, link->start);
             (*a) = target[0];
@@ -108,6 +120,7 @@ void destructure_4(object* obj, object** a, object** b, object** c, object** d) 
         case type_array: {
             index_t length = 4;
             object* target[length];
+            check_length(length, array_length(obj));
             copy_from_array(target, obj, length, 0);
             (*a) = target[0];
             (*b) = target[1];
@@ -118,6 +131,7 @@ void destructure_4(object* obj, object** a, object** b, object** c, object** d) 
         case type_array_link: {
             index_t length = 4;
             object* target[length];
+            check_length(length, sequence_length(obj));
             array_link* link = to_array_link(obj);
             copy_from_array(target, link->array, length, link->start);
             (*a) = target[0];
@@ -143,6 +157,7 @@ void destructure_5(object* obj, object** a, object** b, object** c, object** d, 
         case type_array: {
             index_t length = 5;
             object* target[length];
+            check_length(length, array_length(obj));
             copy_from_array(target, obj, length, 0);
             (*a) = target[0];
             (*b) = target[1];
@@ -154,6 +169,7 @@ void destructure_5(object* obj, object** a, object** b, object** c, object** d, 
         case type_array_link: {
             index_t length = 5;
             object* target[length];
+            check_length(length, sequence_length(obj));
             array_link* link = to_array_link(obj);
             copy_from_array(target, link->array, length, link->start);
             (*a) = target[0];

@@ -65,8 +65,8 @@ static int test_sorting(memory_space* keep, memory* mem, defs* def) {
     
     object* values[5] = {empty_list_obj(def), true_obj(def), a, false_obj(def), x};
     object* unsorted = alloc_array_link(stack, 0, alloc_array(stack, 5, values));
-    object* return_call = alloc_cont_proc_call(stack, return_obj(def), empty_list_obj(def), nothing_obj(def));
-    object* root = alloc_proc_call(stack, primitive_sort_obj(def), alloc_array_1(stack, unsorted), return_call);;
+    object* return_call = alloc_cont_proc_call(stack, return_obj(def), empty_list_obj(def), nothing_obj(def), nothing_obj(def));
+    object* root = alloc_proc_call(stack, primitive_sort_obj(def), alloc_array_1(stack, unsorted), return_call, return_call);
     root = to_terminate(main_loop(mem, def, &root))->value;
 
     return (0 == compare(def, sorted, root));
@@ -118,7 +118,7 @@ static int test_hash_table(memory_space* keep, memory* mem, defs* def) {
     object* expected = alloc_array_2(keep,
         alloc_array_with_value(keep, 16, empty_array_obj(def)),
         alloc_array_with_value(keep, 16, empty_array_obj(def)));
-    uint hash_layout[4][2] = {{0, 3}, {2, 0}, {3, 1}, {10, 2}};
+    uint hash_layout[4][2] = {{8, 1}, {10, 0}, {13, 3}, {14, 2}};
     for (uint n = 0; n < 4; n++) {
         for (uint k = 0; k < 2; k++) {
             array_data(array_nth(k, expected))[hash_layout[n][0]] = alloc_array_1(keep, array_nth(hash_layout[n][1], array_nth(k, arrays)));
@@ -228,11 +228,11 @@ int main(int argc, char** argv) {
     realloc_memory_space(&stack, loc_stack, mb);
     realloc_memory_space(&heap, loc_heap, 16 * mb);
     realloc_memory_space(&reserve, loc_heap, 16 * mb);
-    memory_traverse* traverse_table[type_count];
-    init_traversal_table(traverse_table);
+    memory_traverse* transform_table[type_count];
+    init_traversal_table(transform_table);
     bytecount default_proc_req = 512;
     memory_resize resize = {0, 0};
-    memory memory = {traverse_table, &stack, &heap, &reserve, default_proc_req, resize};
+    memory memory = {transform_table, &stack, &heap, &reserve, default_proc_req, resize};
     memory_space keep = empty_memory_space();
     realloc_memory_space(&keep, loc_static, 16 * mb);
 

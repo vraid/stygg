@@ -16,8 +16,7 @@
 #include "collection/types.h"
 #include "util/ignore.h"
 
-#include <alloca.h>
-#include <string.h>
+#include "core/type-names.h"
 
 static object* is_empty_proc(procmem* mem, defs* def, context* context) {
     capture_1(context->args, a);
@@ -81,9 +80,10 @@ static object* perform_array_copy_proc(procmem* mem, defs* def, context* context
 
 static object* copy_to_array_proc(procmem* mem, defs* def, context* context) {
     memory_space* main = mem->main;
+    object* on_error = context->on_error;
 
-    object* copy_call = alloc_cont_proc_call(main, perform_array_copy_obj(def), context->args, context->cont);
-    return alloc_proc_call(main, sequence_length_obj(def), context->args, copy_call);
+    object* copy_call = alloc_cont_proc_call(main, perform_array_copy_obj(def), context->args, context->cont, on_error);
+    return alloc_proc_call(main, sequence_length_obj(def), context->args, copy_call, on_error);
 }
 
 static object* to_array_proc(procmem* mem, defs* def, context* context) {
@@ -97,7 +97,7 @@ static object* to_array_proc(procmem* mem, defs* def, context* context) {
         return alloc_cont_call(main, context->cont, array_link_internal(seq));
     }
     else {
-        return alloc_proc_call(main, copy_to_array_obj(def), context->args, context->cont);
+        return alloc_proc_call(main, copy_to_array_obj(def), context->args, context->cont, context->on_error);
     }
 }
 
@@ -141,7 +141,25 @@ static object* join_proc(procmem* mem, defs* def, context* context) {
     index_t length = sequence_length_recursive_shallow(arr);
     object* length_obj = alloc_index(main, length);
 
-    return alloc_proc_call(main, perform_join_obj(def), alloc_array_2(main, length_obj, arr), context->cont);
+    return alloc_proc_call(main, perform_join_obj(def), alloc_array_2(main, length_obj, arr), context->cont, context->on_error);
+}
+
+static object* concat_proc(procmem* mem, defs* def, context* context) {
+    ignore_1(def);
+    capture_2(context->args, a, b);
+    memory_space* main = mem->main;
+
+    index_t acount = sequence_length(a);
+    index_t bcount = sequence_length(b);
+
+    printf("concat %lu and %lu\n", acount, bcount);
+
+    object* arr = alloc_array_uninitialised(main, acount + bcount);
+    object** data = array_data(arr);
+    copy_into(data, 0, a);
+    copy_into(data, acount, b);
+
+    return alloc_cont_call(main, context->cont, arr);
 }
 
 static object* perform_flatten_proc(procmem* mem, defs* def, context* context) {
@@ -168,9 +186,10 @@ static object* perform_flatten_proc(procmem* mem, defs* def, context* context) {
 
 static object* flatten_proc(procmem* mem, defs* def, context* context) {
     memory_space* main = mem->main;
+    object* on_error = context->on_error;
 
-    object* copy_call = alloc_cont_proc_call(main, perform_flatten_obj(def), context->args, context->cont);
-    return alloc_proc_call(main, sequence_length_recursive_obj(def), context->args, copy_call);
+    object* copy_call = alloc_cont_proc_call(main, perform_flatten_obj(def), context->args, context->cont, on_error);
+    return alloc_proc_call(main, sequence_length_recursive_obj(def), context->args, copy_call, on_error);
 }
 
 static object* transpose_proc(procmem* mem, defs* def, context* context) {
@@ -190,7 +209,7 @@ static object* transpose_proc(procmem* mem, defs* def, context* context) {
             return alloc_memory_request(main, req, context->call);
         }
         else {
-            object* transposed = sequence_transpose(mem, def, width, length, seq);
+            object* transposed = sequence_transpose(main, mem->reserve, def, width, length, seq);
             return alloc_cont_call(main, context->cont, transposed);
         }
     }
@@ -229,9 +248,10 @@ static object* perform_reverse_to_array_proc(procmem* mem, defs* def, context* c
 static object* reverse_to_array_proc(procmem* mem, defs* def, context* context) {
     capture_1(context->args, seq);
     memory_space* main = mem->main;
+    object* on_error = context->on_error;
 
-    object* copy_call = alloc_cont_proc_call(main, perform_reverse_to_array_obj(def), context->args, context->cont);
-    return alloc_proc_call(main, sequence_length_obj(def), context->args, copy_call);
+    object* copy_call = alloc_cont_proc_call(main, perform_reverse_to_array_obj(def), context->args, context->cont, on_error);
+    return alloc_proc_call(main, sequence_length_obj(def), context->args, copy_call, on_error);
 }
 
 void init_sequence_primitives(sequence_primitive_objects* result) {
@@ -242,6 +262,7 @@ void init_sequence_primitives(sequence_primitive_objects* result) {
     init_procedure(loc_static, "sequence-length-shallow-recursive", &sequence_length_recursive_shallow_proc, &result->length_recursive_shallow);
     init_procedure(loc_static, "sequence-copy-to-array", &copy_to_array_proc, &result->copy_to_array);
     init_procedure(loc_static, "sequence-join", &join_proc, &result->join);
+    init_procedure(loc_static, "sequence-concat", &concat_proc, &result->concat);
     init_procedure(loc_static, "sequence-flatten", &flatten_proc, &result->flatten);
     init_procedure(loc_static, "sequence-to-array", &to_array_proc, &result->to_array);
     init_procedure(loc_static, "sequence-reverse-to-array", &reverse_to_array_proc, &result->reverse_to_array);

@@ -18,7 +18,7 @@ array_element* to_array_element(object* obj);
 hash_table* to_hash_table(object* obj);
 set_type* to_set(object* obj);
 assoc_type* to_assoc(object* obj);
-environment* to_environment(object* obj);
+index_array* to_index_array(object* obj);
 environment_position* to_environment_position(object* obj);
 memory_request* to_memory_request(object* obj);
 primitive_proc* to_primitive_proc(object* obj);

@@ -22,7 +22,7 @@ typedef struct memory_resize {
 } memory_resize;
 
 typedef struct memory {
-    memory_traverse** traverse_table;
+    memory_traverse** transform_table;
     memory_space* stack;
     memory_space* heap;
     memory_space* reserve;

@@ -4,7 +4,9 @@
 #include "core/structs.h"
 
 typedef struct typesystem_objects {
-    int placeholder;
+    primitive_proc instantiate_type_scheme;
+    primitive_proc make_type_constructor_mono;
+    primitive_proc make_type_constructor_poly;
 } typesystem_objects;
 
 void init_typesystem_objects(typesystem_objects* result);

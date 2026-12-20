@@ -1,6 +1,5 @@
 #include "casting.h"
 
-#include "core/definitions.h"
 #include "core/objects.h"
 #include "core/structs.h"
 #include "core/type-names.h"
@@ -84,9 +83,9 @@ assoc_type* to_assoc(object* obj) {
     return (assoc_type*)obj;
 }
 
-environment* to_environment(object* obj) {
-    check_type(type_environment, obj);
-    return (environment*)obj;
+index_array* to_index_array(object* obj) {
+    check_type(type_index_array, obj);
+    return (index_array*)obj;
 }
 
 environment_position* to_environment_position(object* obj) {

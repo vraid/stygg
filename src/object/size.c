@@ -11,7 +11,7 @@ bytecount read_entry_size() { return sizeof(read_entry); }
 bytecount read_table_size() { return sizeof(read_table); }
 bytecount boolean_size() { return sizeof(boolean); }
 bytecount string_size(index_t length) { return sizeof(string_type) + sizeof(char) * (length + 1); }
-bytecount symbol_size() { return sizeof(symbol_type); }
+bytecount symbol_size(index_t length) { return sizeof(symbol_type) + sizeof(char) * (length + 1); }
 bytecount index_size() { return sizeof(index_type); }
 bytecount array_size(index_t length) { return sizeof(array) + sizeof(object*) * length; }
 bytecount array_link_size() { return sizeof(array_link); }
@@ -20,7 +20,7 @@ bytecount list_size() { return sizeof(list_type); }
 bytecount hash_table_size() { return sizeof(hash_table); }
 bytecount assoc_size() { return sizeof(assoc_type); }
 bytecount set_size() { return sizeof(set_type); }
-bytecount environment_size() { return sizeof(environment); }
+bytecount index_array_size(index_t length) { return sizeof(index_array) + sizeof(index_t) * length; }
 bytecount environment_position_size() { return sizeof(environment_position); }
 bytecount memory_request_size() { return sizeof(memory_request); }
 bytecount proc_size() { return sizeof(primitive_proc); }
@@ -43,7 +43,7 @@ bytecount object_size(object* obj) {
         case type_read_table: return read_table_size();
         case type_boolean: return boolean_size();
         case type_string: return string_size(to_string(obj)->length);
-        case type_symbol: return symbol_size();
+        case type_symbol: return symbol_size(to_symbol(obj)->length);
         case type_index: return index_size();
         case type_array: return array_size(to_array(obj)->length);
         case type_array_link: return array_link_size();
@@ -52,7 +52,7 @@ bytecount object_size(object* obj) {
         case type_hash_table: return hash_table_size();
         case type_assoc: return assoc_size();
         case type_set: return set_size();
-        case type_environment: return environment_size();
+        case type_index_array: return index_array_size(to_index_array(obj)->length);
         case type_environment_position: return environment_position_size();
         case type_memory_request: return memory_request_size();
         case type_primitive_proc: return proc_size();

@@ -14,6 +14,7 @@ typedef struct sequence_primitive_objects {
     primitive_proc to_array;
     primitive_proc perform_join;
     primitive_proc join;
+    primitive_proc concat;
     primitive_proc perform_flatten;
     primitive_proc flatten;
     primitive_proc perform_reverse_to_array;

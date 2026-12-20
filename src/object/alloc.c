@@ -86,9 +86,15 @@ object* alloc_string_5(memory_space* memory, char* a, char* b, char* c, char* d,
     return alloc_string_variable(memory, 5, values);
 }
 
-object* alloc_symbol(memory_space* memory, char unique, object* name) {
-    object* obj = alloc_object(memory, symbol_size());
-    init_symbol(memory->loc, unique, name, (symbol_type*)obj);
+object* alloc_symbol(memory_space* memory, char* value) {
+    object* obj = alloc_string(memory, value);
+    obj->type = type_symbol;
+    return obj;
+}
+
+object* alloc_symbol_2(memory_space* memory, char* a, char* b) {
+    object* obj = alloc_string_2(memory, a, b);
+    obj->type = type_symbol;
     return obj;
 }
 
@@ -174,10 +180,21 @@ object* alloc_set(memory_space* memory, object* table) {
     return obj;
 }
 
-object* alloc_environment(memory_space* memory, object* values, object* bindings) {
-    object* obj = alloc_object(memory, environment_size());
-    init_environment(memory->loc, values, bindings, (environment*)obj);
+object* alloc_index_array(memory_space* memory, index_t length, index_t* values) {
+    object* obj = alloc_object(memory, index_array_size(length));
+    init_index_array(memory->loc, length, (index_array*)obj);
+    init_index_array_data(length, values, (index_array*)obj);
     return obj;
+}
+
+object* alloc_indices_1(memory_space* memory, index_t a) {
+    index_t values[1] = {a};
+    return alloc_index_array(memory, 1, values);
+}
+
+object* alloc_indices_2(memory_space* memory, index_t a, index_t b) {
+    index_t values[2] = {a, b};
+    return alloc_index_array(memory, 2, values);
 }
 
 object* alloc_environment_position(memory_space* memory, index_t a, index_t b) {
@@ -186,16 +203,20 @@ object* alloc_environment_position(memory_space* memory, index_t a, index_t b) {
     return obj;
 }
 
-object* alloc_proc_call(memory_space* memory, object* proc, object* arguments, object* continuation) {
+object* alloc_proc_call(memory_space* memory, object* proc, object* arguments, object* continuation, object* on_error) {
     object* obj = alloc_object(memory, proc_call_size());
-    init_procedure_call(memory->loc, proc, arguments, continuation, (proc_call*)obj);
+    init_procedure_call(memory->loc, proc, arguments, continuation, on_error, (proc_call*)obj);
+    return obj;
+}
+
+object* alloc_cont_insert_at(memory_space* memory, index_t insertion, object* call) {
+    object* obj = alloc_object(memory, continuation_size());
+    init_cont_insert_at(memory->loc, insertion, call, (continuation*)obj);
     return obj;
 }
 
 object* alloc_cont(memory_space* memory, object* call) {
-    object* obj = alloc_object(memory, continuation_size());
-    init_cont(memory->loc, call, (continuation*)obj);
-    return obj;
+    return alloc_cont_insert_at(memory, 0, call);
 }
 
 object* alloc_cont_call(memory_space* memory, object* continuation, object* value) {
@@ -204,16 +225,16 @@ object* alloc_cont_call(memory_space* memory, object* continuation, object* valu
     return obj;
 }
 
-object* alloc_cont_proc_call(memory_space* memory, object* proc, object* arguments, object* continuation) {
-    return alloc_cont(memory, alloc_proc_call(memory, proc, arguments, continuation));
+object* alloc_cont_proc_call(memory_space* memory, object* proc, object* arguments, object* continuation, object* on_error) {
+    return alloc_cont(memory, alloc_proc_call(memory, proc, arguments, continuation, on_error));
 }
 
-object* alloc_proc_call_discarding(memory_space* memory, defs* def, object* proc, object* arguments, object* continuation) {
-    return alloc_proc_call(memory, call_discarding_obj(def), alloc_array_2(memory, proc, arguments), continuation);
+object* alloc_proc_call_discarding(memory_space* memory, defs* def, object* proc, object* arguments, object* continuation, object* on_error) {
+    return alloc_proc_call(memory, call_discarding_obj(def), alloc_array_2(memory, proc, arguments), continuation, on_error);
 }
 
-object* alloc_cont_proc_call_discarding(memory_space* memory, defs* def, object* proc, object* arguments, object* continuation) {
-    return alloc_cont(memory, alloc_proc_call_discarding(memory, def, proc, arguments, continuation));
+object* alloc_cont_proc_call_discarding(memory_space* memory, defs* def, object* proc, object* arguments, object* continuation, object* on_error) {
+    return alloc_cont(memory, alloc_proc_call_discarding(memory, def, proc, arguments, continuation, on_error));
 }
 
 object* alloc_error(memory_space* memory, object* continuation, object* message) {
@@ -228,15 +249,15 @@ object* alloc_memory_request(memory_space* memory, memory_size requested, object
     return obj;
 }
 
-object* alloc_primitive_function(memory_space* memory, object* name, object* proc, object* type) {
-    object* obj = alloc_object(memory, function_size());
-    init_function(memory->loc, name, proc, type, (primitive_function*)obj);
+object* alloc_lambda(memory_space* memory, object* parameters, object* environment, object* body) {
+    object* obj = alloc_object(memory, lambda_size());
+    init_lambda(memory->loc, parameters, environment, body, (lambda*)obj);
     return obj;
 }
 
-object* alloc_lambda(memory_space* memory, object* environment, object* parameters, object* body) {
-    object* obj = alloc_object(memory, lambda_size());
-    init_lambda(memory->loc, environment, parameters, body, (lambda*)obj);
+object* alloc_primitive_function(memory_space* memory, object* name, object* proc, object* type) {
+    object* obj = alloc_object(memory, function_size());
+    init_function(memory->loc, name, proc, type, (primitive_function*)obj);
     return obj;
 }
 
@@ -256,4 +277,20 @@ object* alloc_terminate(memory_space* memory, return_code return_code, object* v
     object* obj = alloc_object(memory, terminate_size());
     init_terminate(memory->loc, return_code, value, (terminate*)obj);
     return obj;
+}
+
+object* alloc_type_variable_expr(memory_space* memory, object* variable) {
+    return alloc_expression(memory, syntax_type_variable, alloc_array_1(memory, variable));
+}
+
+object* alloc_type_tag_expr(memory_space* memory, object* tag) {
+    return alloc_expression(memory, syntax_type_tag, alloc_array_1(memory, tag));
+}
+
+object* alloc_type_constructor_expr(memory_space* memory, object* tag, object* params) {
+    return alloc_expression(memory, syntax_type_constructor, alloc_array_2(memory, tag, alloc_expression(memory, syntax_aux, params)));
+}
+
+object* alloc_type_scheme_expr(memory_space* memory, object* quantifiers, object* type) {
+    return alloc_expression(memory, syntax_type_scheme, alloc_array_2(memory, alloc_expression(memory, syntax_aux, quantifiers), type));
 }

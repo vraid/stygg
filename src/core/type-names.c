@@ -2,12 +2,10 @@
 
 static char* type_names[type_count];
 static char* syntax_names[syntax_count];
-static char* phase_names[phase_count];
 static char* typesystem_primitive_type_names[typesystem_primitive_type_count];
 
 char* type_name(object_type type) { return type_names[type]; }
 char* syntax_name(syntax_type type) { return syntax_names[type]; }
-char* phase_name(phase_type type) { return phase_names[type]; }
 char* typesystem_primitive_type_name(typesystem_primitive_type type) { return typesystem_primitive_type_names[type]; }
 
 void init_type_names() {
@@ -23,13 +21,14 @@ void init_type_names() {
     type_names[type_continuation] = "continuation";
     type_names[type_continuation_call] = "continuation-call";
     type_names[type_empty_list] = "empty-list";
-    type_names[type_environment] = "environment";
     type_names[type_environment_position] = "environment-position";
     type_names[type_error] = "error";
     type_names[type_expression] = "expression";
     type_names[type_file_stream] = "file-stream";
     type_names[type_lambda] = "lambda";
     type_names[type_hash_table] = "hash-table";
+    type_names[type_index] = "index";
+    type_names[type_index_array] = "index-array";
     type_names[type_list] = "list";
     type_names[type_memory_request] = "memory-request";
     type_names[type_primitive_function] = "function";
@@ -47,32 +46,29 @@ void init_type_names() {
 }
 
 void init_syntax_names() {
-	for (syntax_type type = 0; type < syntax_count; type++) {
-		syntax_names[type] = "";
-	}
-	syntax_names[syntax_and] = "and";
-	syntax_names[syntax_apply] = "apply";
-	syntax_names[syntax_array] = "array";
+    for (syntax_type type = 0; type < syntax_count; type++) {
+    	syntax_names[type] = "";
+    }
+    syntax_names[syntax_and] = "and";
+    syntax_names[syntax_apply] = "apply";
+    syntax_names[syntax_array] = "array";
     syntax_names[syntax_assoc] = "assoc";
     syntax_names[syntax_aux] = "aux";
-	syntax_names[syntax_if] = "if";
-	syntax_names[syntax_lambda] = "lambda";
-	syntax_names[syntax_let] = "let";
-	syntax_names[syntax_list] = "list";
+    syntax_names[syntax_filter] = "filter";
+    syntax_names[syntax_if] = "if";
+    syntax_names[syntax_lambda] = "lambda";
+    syntax_names[syntax_let] = "let";
+    syntax_names[syntax_link] = "link";
     syntax_names[syntax_literal] = "literal";
-	syntax_names[syntax_or] = "or";
+    syntax_names[syntax_map] = "map";
+    syntax_names[syntax_or] = "or";
+    syntax_names[syntax_reduce] = "reduce";
     syntax_names[syntax_set] = "set";
-    syntax_names[syntax_symbol] = "symbol";
-}
-
-void init_phase_names() {
-	for (phase_type phase = 0; phase < phase_count; phase++) {
-		phase_names[phase] = "";
-	}
-	phase_names[phase_eval] = "eval";
-	phase_names[phase_none] = "none";
-	phase_names[phase_normal] = "normalise";
-	phase_names[phase_typecheck] = "typecheck";
+    syntax_names[syntax_variable] = "variable";
+    syntax_names[syntax_type_constructor] = ":";
+    syntax_names[syntax_type_scheme] = "scheme";
+    syntax_names[syntax_type_tag] = "tag";
+    syntax_names[syntax_type_variable] = "type-variable";
 }
 
 void init_typesystem_primitive_type_names() {
@@ -83,5 +79,4 @@ void init_typesystem_primitive_type_names() {
     names[typesystem_primitive_none] = "type-primitive-undefined";
     names[typesystem_primitive_boolean] = "boolean";
     names[typesystem_primitive_string] = "string";
-    names[typesystem_primitive_symbol] = "symbol";
 }

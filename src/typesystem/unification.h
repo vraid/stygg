@@ -8,6 +8,7 @@ typedef struct unification_objects {
     primitive_proc unify_arrays;
     primitive_proc extend_substitution;
     primitive_proc make_tagged;
+    primitive_proc reduce;
 } unification_objects;
 
 void init_unification_objects(unification_objects* result);

@@ -2,16 +2,10 @@
 #define GUARD_MAIN_ENVIRONMENTS
 
 #include "core/objects.h"
-#include "core/structs.h"
-
-typedef struct environment_objects {
-    primitive_proc create;
-    primitive_proc create_default;
-    primitive_proc extend;
-    primitive_proc extend_bindings;
-} environment_objects;
+#include "memory/types.h"
 
 object* environment_get(object* values, object* position);
-void init_environment_objects(environment_objects* result);
+object* extend_environment_scope(memory_space* main, object* env, object* scope);
+object* extend_environment_value(memory_space* main, object* env, object* value);
 
 #endif

@@ -34,6 +34,11 @@ static int compare_index_t(index_t a, index_t b) {
     return (b < a) - (a < b);
 }
 
+static int compare_char_strings(char* a, char* b) {
+    int res = strcmp(a, b);
+    return res < 0 ? -1 : (res > 0);
+}
+
 static int compare_boolean(defs* def, object* a, object* b) {
     ignore_1(def);
     return compare_char(boolean_value(a), boolean_value(b));
@@ -41,12 +46,17 @@ static int compare_boolean(defs* def, object* a, object* b) {
 
 static int compare_string(defs* def, object* a, object* b) {
     ignore_1(def);
-    int res = strcmp(string_value(a), string_value(b));
-    return res < 0 ? -1 : (res > 0);
+    return compare_char_strings(string_value(a), string_value(b));
 }
 
 static int compare_symbol(defs* def, object* a, object* b) {
-    return compare_string(def, symbol_name(a), symbol_name(b));
+    ignore_1(def);
+    return compare_char_strings(symbol_value(a), symbol_value(b));
+}
+
+static int compare_index(defs* def, object* a, object* b) {
+    ignore_1(def);
+    return compare_index_t(index_value(a), index_value(b));
 }
 
 static int comparison_error(defs* def, object* a, object* b) {
@@ -107,6 +117,16 @@ static int compare_assoc(defs* def, object* a, object* b) {
     return compare(def, to_assoc(a)->table, to_assoc(b)->table);
 }
 
+static int compare_expression(defs* def, object* a, object* b) {
+    expression* aexpr = to_expression(a);
+    expression* bexpr = to_expression(b);
+    int tcomp = compare_index_t(aexpr->syntax, bexpr->syntax);
+    if (tcomp != 0) {
+        return tcomp;
+    }
+    return compare(def, aexpr->value, bexpr->value);
+}
+
 void init_ordering_objects(ordering_objects* result) {
     for (logical_type type = 0; type < logical_type_count; type++) {
         result->comparison[type] = &comparison_error;
@@ -115,15 +135,13 @@ void init_ordering_objects(ordering_objects* result) {
     result->comparison[logical_type_boolean] = &compare_boolean;
     result->comparison[logical_type_string] = &compare_string;
     result->comparison[logical_type_symbol] = &compare_symbol;
+    result->comparison[logical_type_index] = &compare_index;
     result->comparison[logical_type_array] = &compare_sequence;
     result->comparison[logical_type_list] = &compare_sequence;
     result->comparison[logical_type_hash_table] = &compare_hash_table;
     result->comparison[logical_type_set] = &compare_set;
     result->comparison[logical_type_assoc] = &compare_assoc;
-
-    for (typesystem_type type = 0; type < typesystem_type_count; type++) {
-        result->type_comparison[type] = &comparison_error;
-    }
+    result->comparison[logical_type_type] = &compare_expression;
 }
 
 int compare(defs* def, object* a, object* b) {

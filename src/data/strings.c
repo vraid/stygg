@@ -1,11 +1,11 @@
 #include "strings.h"
 
 #include "core/objects.h"
+#include "core/typedef.h"
 #include "object/casting.h"
 
-unsigned long string_length(object* obj) {
-    string_type* str = to_string(obj);
-    return str->length;
+index_t string_length(object* obj) {
+    return to_string(obj)->length;
 }
 
 char* string_value(object* obj) {

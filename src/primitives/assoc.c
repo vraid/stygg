@@ -15,10 +15,6 @@
 #include "object/casting.h"
 #include "object/init.h"
 #include "object/size.h"
-#include "util/ignore.h"
-
-#include <stdint.h>
-#include <string.h>
 
 static object* assoc_get_proc(procmem* mem, defs* def, context* context) {
     capture_3(context->args, assoc, key, fallback);

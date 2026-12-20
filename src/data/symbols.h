@@ -2,7 +2,9 @@
 #define GUARD_DATA_SYMBOLS
 
 #include "core/objects.h"
+#include "core/typedef.h"
 
-object* symbol_name(object* obj);
+index_t symbol_length(object* obj);
+char* symbol_value(object* obj);
 
 #endif

@@ -15,6 +15,7 @@ typedef struct print_objects {
     primitive_proc string;
     primitive_proc by_type[type_count];
     primitive_proc syntax_by_type[type_count];
+    primitive_proc by_syntax[syntax_count];
     primitive_proc sequence;
     primitive_proc sequence_element;
     primitive_proc tuple;

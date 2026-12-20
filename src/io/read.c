@@ -10,7 +10,6 @@
 #include "data/read.h"
 #include "data/streams.h"
 #include "data/strings.h"
-#include "data/symbols.h"
 #include "data/expressions.h"
 #include "io/brackets.h"
 #include "object/alloc.h"
@@ -131,7 +130,7 @@ static object* read_nonstring(procmem* mem, defs* def, context* context) {
 	capture_1(context->args, string);
     memory_space* main = mem->main;
 	
-	return alloc_cont_call(main, context->cont, alloc_symbol(main, 0, string));
+	return alloc_cont_call(main, context->cont, alloc_symbol(main, string_value(string)));
 }
 
 static object* read_number(procmem* mem, defs* def, context* context) {
@@ -146,7 +145,7 @@ static object* read_atom_type(procmem* mem, defs* def, context* context) {
 	capture_3(context->args, proc, stream, table);
     memory_space* main = mem->main;
 	
-	return alloc_proc_call(main, proc, empty_list_obj(def), context->cont);
+	return alloc_proc_call(main, proc, empty_list_obj(def), context->cont, context->on_error);
 }
 
 static object* read_false(procmem* mem, defs* def, context* context) {
@@ -169,7 +168,7 @@ static object* assert_is_list(procmem* mem, defs* def, context* context) {
 	object* value = expression_value(stx);
 	if (!is_sequence(value)) {
 		object* str = alloc_string_2(main, "expected list, received: ", type_name(value->type));
-		return alloc_error(main, context->cont, alloc_array_2(main, str, value));
+		return alloc_cont_call(main, context->on_error, alloc_error(main, context->cont, alloc_array_2(main, str, value)));
 	}
 	else {
 		return alloc_cont_call(main, context->cont, value);
@@ -179,15 +178,17 @@ static object* assert_is_list(procmem* mem, defs* def, context* context) {
 static object* read_list_type(procmem* mem, defs* def, context* context) {
 	capture_3(context->args, proc, stream, table);
     memory_space* main = mem->main;
+    object* on_error = context->on_error;
 	
-	object* next = alloc_cont_proc_call(main, proc, alloc_array_1(main, table), context->cont);
-	object* assertion = alloc_cont_proc_call(main, assert_is_list_obj(def), empty_list_obj(def), next);
-	return alloc_proc_call(main, read_value_obj(def), alloc_array_2(main, stream, table), assertion);
+	object* next = alloc_cont_proc_call(main, proc, alloc_array_1(main, table), context->cont, on_error);
+	object* assertion = alloc_cont_proc_call(main, assert_is_list_obj(def), empty_list_obj(def), next, on_error);
+	return alloc_proc_call(main, read_value_obj(def), alloc_array_2(main, stream, table), assertion, on_error);
 }
 
 static object* read_hashed(procmem* mem, defs* def, context* context) {
 	capture_4(context->args, string, trailing_parenthesis, stream, table);
     memory_space* main = mem->main;
+	object* on_error = context->on_error;
 	
 	char* str = string_value(string)+1;
 	object* entries = read_table_entries(table);
@@ -205,13 +206,13 @@ static object* read_hashed(procmem* mem, defs* def, context* context) {
 				if (is_false(trailing_parenthesis)) {
 					object* str = alloc_string(main, "expected parenthesis after read syntax");
 					object* ls = alloc_array_2(main, str, string);
-					return alloc_error(main, context->cont, ls);
+					return alloc_cont_call(main, on_error, alloc_error(main, context->cont, ls));
 				}
 			}
-			return alloc_proc_call(main, proc, alloc_array_3(main, read_entry_procedure(entry), stream, table), context->cont);
+			return alloc_proc_call(main, proc, alloc_array_3(main, read_entry_procedure(entry), stream, table), context->cont, on_error);
 		}
 	}
-	return alloc_error(main, context->cont, alloc_string_2(main, "unknown reader form: ", string_value(string)));
+	return alloc_cont_call(main, on_error, alloc_error(main, context->cont, alloc_string_2(main, "unknown reader form: ", string_value(string))));
 }
 
 static object* make_expression(procmem* mem, defs* def, context* context) {
@@ -226,6 +227,7 @@ static object* make_expression(procmem* mem, defs* def, context* context) {
 static object* read_value(procmem* mem, defs* def, context* context) {
 	capture_2(context->args, stream, table);
     memory_space* main = mem->main;
+    object* on_error = context->on_error;
 	
 	consume_whitespace(stream);
 	
@@ -235,19 +237,19 @@ static object* read_value(procmem* mem, defs* def, context* context) {
 	char is_list_start = bracket > 0;
 
 	object* syntax_template = alloc_expression_with_brackets(main, bracket, syntax_none, nothing_obj(def));
-	object* syntax_call = alloc_cont_proc_call(main, make_expression_obj(def), alloc_array_1(main, syntax_template), context->cont);
+	object* syntax_call = alloc_cont_proc_call(main, make_expression_obj(def), alloc_array_1(main, syntax_template), context->cont, on_error);
 	
 	if (is_eof(c)) {
-		return alloc_error(main, context->cont, alloc_string(main, "unexpected end of file"));
+		return alloc_cont_call(main, on_error, alloc_error(main, context->cont, alloc_string(main, "unexpected end of file")));
 	}
 	else if (closing_bracket(c) > 0) {
 		get_input(stream);
 		char str[2] = {c, 0};
-		return alloc_error(main, context->cont, alloc_string_2(main, "unexpected closing bracket: ", str));
+		return alloc_cont_call(main, on_error, alloc_error(main, context->cont, alloc_string_2(main, "unexpected closing bracket: ", str)));
 	}
 	else if (is_list_start) {
 		get_input(stream);
-		return alloc_proc_call(main, read_list_start_obj(def), alloc_list(main, syntax_template, context->args), syntax_call);
+		return alloc_proc_call(main, read_list_start_obj(def), alloc_list(main, syntax_template, context->args), syntax_call, on_error);
 	}
 	else {
 		int buffer_size = 1024;
@@ -273,7 +275,7 @@ static object* read_value(procmem* mem, defs* def, context* context) {
 		else {
 			primitive = read_nonstring_obj(def);
 		}
-		return alloc_proc_call(main, primitive, primitive_args, syntax_call);
+		return alloc_proc_call(main, primitive, primitive_args, syntax_call, on_error);
 	}
 }
 
@@ -289,6 +291,7 @@ static object* bracket_mismatch_error(memory_space* main, defs* def, object* con
 static object* read_list(procmem* mem, defs* def, context* context) {
 	capture_4(context->args, last, expr, stream, table);
     memory_space* main = mem->main;
+    object* on_error = context->on_error;
 	
 	consume_whitespace(stream);
 	char c = peek(stream);
@@ -298,7 +301,7 @@ static object* read_list(procmem* mem, defs* def, context* context) {
 
 	if (closing > 0) {
 		if (closing != opening) {
-			return bracket_mismatch_error(main, def, context->cont, opening, closing);
+			return alloc_cont_call(main, on_error, bracket_mismatch_error(main, def, context->cont, opening, closing));
 		}
 		else {
 			get_input(stream);
@@ -306,15 +309,16 @@ static object* read_list(procmem* mem, defs* def, context* context) {
 		}
 	}
 	else {
-		object* next_call = alloc_cont_proc_call(main, read_list_obj(def), alloc_array_3(main, expr, stream, table), context->cont);
-		object* link_call = alloc_cont_proc_call(main, link_obj(def), alloc_list(main, last, empty_list_obj(def)), next_call);
-		return alloc_proc_call(main, read_value_obj(def), alloc_array_2(main, stream, table), link_call);
+		object* next_call = alloc_cont_proc_call(main, read_list_obj(def), alloc_array_3(main, expr, stream, table), context->cont, on_error);
+		object* link_call = alloc_cont_proc_call(main, link_obj(def), alloc_list(main, last, empty_list_obj(def)), next_call, on_error);
+		return alloc_proc_call(main, read_value_obj(def), alloc_array_2(main, stream, table), link_call, on_error);
 	}
 }
 
 static object* read_list_start(procmem* mem, defs* def, context* context) {
 	capture_3(context->args, expr, stream, table);
     memory_space* main = mem->main;
+    object* on_error = context->on_error;
 	
 	consume_whitespace(stream);
 	char c = peek(stream);
@@ -324,7 +328,7 @@ static object* read_list_start(procmem* mem, defs* def, context* context) {
 
 	if (closing > 0) {
 		if (closing != opening) {
-			return bracket_mismatch_error(main, def, context->cont, opening, closing);
+			return alloc_cont_call(main, on_error, bracket_mismatch_error(main, def, context->cont, opening, closing));
 		}
 		else {
 			get_input(stream);
@@ -332,21 +336,21 @@ static object* read_list_start(procmem* mem, defs* def, context* context) {
 		}
 	}
 	else {
-		object* array_call = alloc_cont_proc_call(main, reverse_to_array_obj(def), empty_list_obj(def), context->cont);
-		return alloc_proc_call(main, read_list_obj(def), alloc_array_4(main, empty_list_obj(def), expr, stream, table), array_call);
+		object* array_call = alloc_cont_proc_call(main, reverse_to_array_obj(def), empty_list_obj(def), context->cont, on_error);
+		return alloc_proc_call(main, read_list_obj(def), alloc_array_4(main, empty_list_obj(def), expr, stream, table), array_call, on_error);
 	}
 }
 
 static object* read_proc(procmem* mem, defs* def, context* context) {
 	capture_2(context->args, stream, table);
     memory_space* main = mem->main;
-	return alloc_proc_call(main, read_value_obj(def), context->args, context->cont);
+	return alloc_proc_call(main, read_value_obj(def), context->args, context->cont, context->on_error);
 }
 
 static object* read_no_eval(procmem* mem, defs* def, context* context) {
 	ignore_1(def);
     memory_space* main = mem->main;
-	return alloc_error(main, context->cont, alloc_string(main, "eval called through atomic read type"));
+	return alloc_cont_call(main, context->on_error, alloc_error(main, context->cont, alloc_string(main, "eval called through atomic read type")));
 }
 
 void init_read_objects(read_objects* result) {

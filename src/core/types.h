@@ -18,9 +18,10 @@ typedef enum {
     type_hash_table,
     type_set,
     type_assoc,
-    type_environment,
+    type_index_array,
     type_environment_position,
     type_memory_request,
+    type_lambda,
     type_primitive_proc,
     type_primitive_function,
     type_primitive_syntax,
@@ -29,7 +30,6 @@ typedef enum {
     type_continuation,
     type_continuation_call,
     type_error,
-    type_lambda,
     type_file_stream,
     type_string_stream,
     type_terminate,
@@ -48,8 +48,11 @@ typedef enum {
 	syntax_aux,
 	syntax_literal,
 	syntax_variable,
+    syntax_type_variable,
+    syntax_type_tag,
+    syntax_type_constructor,
+    syntax_type_scheme,
 	// exposed to user from here down
-	syntax_symbol,
     syntax_apply,
 	syntax_let,
 	syntax_lambda,
@@ -57,17 +60,13 @@ typedef enum {
 	syntax_and,
 	syntax_or,
 	syntax_array,
-	syntax_list,
+	syntax_link,
 	syntax_assoc,
 	syntax_set,
+    syntax_map,
+    syntax_reduce,
+    syntax_filter,
 	syntax_count} syntax_type;
-
-typedef enum {
-    phase_none,
-    phase_normal,
-    phase_typecheck,
-    phase_eval,
-    phase_count} phase_type;
 
 typedef enum {
     bracket_none,
@@ -86,23 +85,15 @@ typedef enum {
     typesystem_primitive_none,
     typesystem_primitive_boolean,
     typesystem_primitive_string,
-    typesystem_primitive_symbol,
     typesystem_primitive_type_count
 } typesystem_primitive_type;
-
-typedef enum {
-    typesystem_none,
-    typesystem_invalid,
-    typesystem_primitive,
-    typesystem_expression,
-    typesystem_or,
-    typesystem_type_count} typesystem_type;
 
 typedef enum {
     logical_type_none,
     logical_type_boolean,
     logical_type_string,
     logical_type_symbol,
+    logical_type_index,
     logical_type_list,
     logical_type_array,
     logical_type_hash_table,

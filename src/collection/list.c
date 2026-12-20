@@ -2,17 +2,18 @@
 
 #include "collection/array.h"
 #include "collection/destructure.h"
+#include "collection/index-array.h"
 #include "core/definitions.h"
 #include "core/objects.h"
 #include "core/type-names.h"
 #include "core/types.h"
+#include "logic/ordering.h"
 #include "memory/handling.h"
 #include "memory/types.h"
 #include "object/alloc.h"
 #include "object/casting.h"
 
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 object* list_first(object* a) {
@@ -38,6 +39,30 @@ index_t array_link_length(object* obj) {
 
 object* array_link_internal(object* obj) {
     return to_array_link(obj)->array;
+}
+
+object* sequence_nth(index_t n, object* seq) {
+    while (seq->type == type_list && n > 0) {
+        seq = to_list(seq)->rest;
+        n--;
+    }
+    switch (seq->type) {
+        case type_array:
+            return array_nth(n, seq);
+        case type_array_link:
+            return array_link_data(seq)[n];
+        default:
+            return to_list(seq)->first;
+    }
+}
+
+object* sequence_nth_recursive(object* index, object* seq) {
+    index_t length = index_array_length(index);
+    object* value = seq;
+    for (index_t k = 0; k < length; k++) {
+        value = sequence_nth(index_array_nth(k, index), value);
+    }
+    return value;
 }
 
 char is_sequence(object* seq) {
@@ -193,13 +218,18 @@ index_t copy_into_recursive(object** data, index_t offset, object* obj) {
     return offset;
 }
 
-object* sequence_transpose(procmem* mem, defs* def, index_t width, index_t length, object* seq) {
+object* sequence_reverse(memory_space* main, memory_space* reserve, object* seq) {
+    index_t length = sequence_length(seq);
+    object* arr = alloc_array_uninitialised(reserve, length);
+    copy_into(array_data(arr), 0, seq);
+    return array_reverse(main, arr);
+}
+
+object* sequence_transpose(memory_space* main, memory_space* reserve, defs* def, index_t width, index_t length, object* seq) {
     if (width == 0) {
         return seq;
     }
     else {
-        memory_space* main = mem->main;
-        memory_space* reserve = mem->reserve;
         memory_space split_space = empty_memory_space();
         sequence_split split = alloc_sequence_split(reserve, def, seq);
         object* target = alloc_array_with_value(main, length, nothing_obj(def));
@@ -223,6 +253,17 @@ object* sequence_transpose(procmem* mem, defs* def, index_t width, index_t lengt
         
         return target;
     }
+}
+
+char sequence_contains_unsorted(memory_space* reserve, defs* def, object* seq, object* a) {
+    while (!is_sequence_end(seq)) {
+        sequence_split split = alloc_sequence_split(reserve, def, seq);
+        if (!compare(def, a, split.first)) {
+            return 1;
+        }
+        seq = split.rest;
+    }
+    return 0;
 }
 
 static sequence_split alloc_array_split(memory_space* memory, defs* def, object* obj) {

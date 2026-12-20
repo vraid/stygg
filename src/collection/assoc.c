@@ -13,15 +13,5 @@
 object* assoc_get(defs* def, object* assoc, object* key, object* fallback) {
     assoc_type* cast = to_assoc(assoc);
     hash_table* table = to_hash_table(cast->table);
-    if (table->element_count == 0) {
-        return fallback;
-    }
-    hash_lookup_result lookup = hash_lookup(def, table, key);
-    if (lookup.found) {
-        capture_2(table->arrays, keys, values);
-        return array_nth(lookup.index, array_nth(lookup.bucket, values));
-    }
-    else {
-        return fallback;
-    }
+    return hash_get_fallback(table, fallback, hash_lookup(def, table, key));
 }

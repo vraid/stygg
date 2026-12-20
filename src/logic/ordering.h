@@ -6,7 +6,6 @@
 
 typedef struct ordering_objects {
     compare_func* comparison[logical_type_count];
-    compare_func* type_comparison[typesystem_type_count];
 } ordering_objects;
 
 void init_ordering_objects(ordering_objects* result);

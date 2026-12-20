@@ -44,7 +44,7 @@ static void move_object(object* to, object* from, bytecount size) {
     from->forward_reference = to;
 }
 
-static void move_if_necessary(memory_space* space, object** obj, object_loc loc) {
+void move_if_necessary(memory_space* space, object** obj, object_loc loc) {
     if ((*obj)->type >= type_count || (*obj)->loc > loc_count) {
         printf("bad object data at %p, type %u, loc %u\n", (void*)(*obj), (*obj)->type, (*obj)->loc);
     }
@@ -79,11 +79,6 @@ static void traverse_read_entry(memory_space* space, object* obj, object_loc loc
 static void traverse_read_table(memory_space* space, object* obj, object_loc loc) {
     read_table* cast = to_read_table(obj);
     move_if_necessary(space, &cast->entries, loc);
-}
-
-static void traverse_symbol(memory_space* space, object* obj, object_loc loc) {
-    symbol_type* cast = to_symbol(obj);
-	move_if_necessary(space, &cast->name, loc);
 }
 
 static void traverse_array(memory_space* space, object* obj, object_loc loc) {
@@ -127,12 +122,6 @@ static void traverse_assoc(memory_space* space, object* obj, object_loc loc) {
     move_if_necessary(space, &cast->table, loc);
 }
 
-static void traverse_environment(memory_space* space, object* obj, object_loc loc) {
-    environment* cast = to_environment(obj);
-    move_if_necessary(space, &cast->values, loc);
-    move_if_necessary(space, &cast->bindings, loc);
-}
-
 static void traverse_memory_request(memory_space* space, object* obj, object_loc loc) {
     ignore_3(space, obj, &loc);
     printf("traversing memory request, we should never arrive here\n");
@@ -156,6 +145,7 @@ static void traverse_proc_call(memory_space* space, object* obj, object_loc loc)
     move_if_necessary(space, &cast->proc, loc);
     move_if_necessary(space, &cast->arguments, loc);
     move_if_necessary(space, &cast->continuation, loc);
+    move_if_necessary(space, &cast->on_error, loc);
 }
 
 static void traverse_continuation(memory_space* space, object* obj, object_loc loc) {
@@ -176,8 +166,8 @@ static void traverse_error(memory_space* space, object* obj, object_loc loc) {
 
 static void traverse_lambda(memory_space* space, object* obj, object_loc loc) {
     lambda* cast = to_lambda(obj);
-    move_if_necessary(space, &cast->environment, loc);
     move_if_necessary(space, &cast->parameters, loc);
+    move_if_necessary(space, &cast->environment, loc);
     move_if_necessary(space, &cast->body, loc);
 }
 
@@ -193,7 +183,6 @@ void init_traversal_table(memory_traverse** table) {
     table[type_expression] = &traverse_expression;
     table[type_read_entry] = &traverse_read_entry;
     table[type_read_table] = &traverse_read_table;
-    table[type_symbol] = &traverse_symbol;
     table[type_array] = &traverse_array;
     table[type_array_link] = &traverse_array_link;
     table[type_array_element] = &traverse_array_element;
@@ -201,7 +190,6 @@ void init_traversal_table(memory_traverse** table) {
     table[type_hash_table] = &traverse_hash_table;
     table[type_set] = &traverse_set;
     table[type_assoc] = &traverse_assoc;
-    table[type_environment] = &traverse_environment;
     table[type_memory_request] = &traverse_memory_request;
     table[type_primitive_function] = &traverse_function;
     table[type_transform_table] = &traverse_transform_table;
@@ -213,9 +201,8 @@ void init_traversal_table(memory_traverse** table) {
     table[type_string_stream] = &traverse_string_stream;
 }
 
-void move_living_objects(memory* memory, object** root, memory_size requirement, object_loc loc) {
+void move_living_objects(memory* memory, object*** roots, uint root_count, memory_size requirement, object_loc loc) {
     if (loc == loc_heap) {
-        loc = loc_heap;
         bytecount min_size = bytecount_max(memory->stack->size, memory->heap->size);
         bytecount required_heap = bytecount_max(
             requirement.reserve,
@@ -241,13 +228,15 @@ void move_living_objects(memory* memory, object** root, memory_size requirement,
     memory_space* space = memory->heap;
     bytecount next = space->used;
     
-    // move the root
-    move_if_necessary(space, root, loc);
+    // move the roots
+    for (uint n = 0; n < root_count; n++) {
+        move_if_necessary(space, roots[n], loc);
+    }
 
     // traverse all moved objects
     while (next < space->used) {
         object* obj = (object*)(space->begin + next);
-        (memory->traverse_table[obj->type])(space, obj, loc);
+        (memory->transform_table[obj->type])(space, obj, loc);
         next += object_size(obj);
     }
     

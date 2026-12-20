@@ -4,7 +4,7 @@
 #include "core/objects.h"
 #include "core/structs.h"
 #include "collection/array.h"
-#include "util/ignore.h"
+#include "collection/index-array.h"
 
 #include <string.h>
 
@@ -42,7 +42,7 @@ void init_string_base(object_loc loc, index_t length, string_type* obj) {
     init_object(loc, type_string, (object*)obj);
     obj->length = length;
     char* data = (char*)obj + sizeof(string_type);
-    data[obj->length] = '\0';
+    data[length] = '\0';
 }
 
 void init_string_data(index_t position, index_t length, char* value, string_type* obj) {
@@ -55,10 +55,9 @@ void init_string(object_loc loc, index_t length, char* value, string_type* obj) 
     init_string_data(0, length, value, obj);
 }
 
-void init_symbol(object_loc loc, char unique, object* name, symbol_type* obj) {
-    init_object(loc, type_symbol, (object*)obj);
-    obj->unique = unique;
-    obj->name = name;
+void init_symbol(object_loc loc, index_t length, char* value, symbol_type* obj) {
+    init_string(loc, length, value, (string_type*)obj);
+    obj->object.type = type_symbol;
 }
 
 void init_index(object_loc loc, index_t value, index_type* obj) {
@@ -84,6 +83,10 @@ void init_array_data_uniform(index_t length, object* value, array* obj) {
     for (index_t n = 0; n < length; n++) {
         data[n] = value;
     }
+}
+
+void init_index_array_data(index_t length, index_t* values, index_array* obj) {
+    memcpy(index_array_data((object*)obj), values, length * sizeof(index_t));
 }
 
 void init_array_link(object_loc loc, index_t start, object* array, array_link* obj) {
@@ -122,10 +125,10 @@ void init_set(object_loc loc, object* table, set_type* obj) {
     obj->table = table;
 }
 
-void init_environment(object_loc loc, object* values, object* bindings, environment* obj) {
-    init_object(loc, type_environment, (object*)obj);
-    obj->values = values;
-    obj->bindings = bindings;
+void init_index_array(object_loc loc, index_t length, index_array* obj) {
+    init_object(loc, type_index_array, (object*)obj);
+    obj->length = length;
+    memset(((char*)obj) + sizeof(index_array), 0, length * sizeof(index_t));
 }
 
 void init_environment_position(object_loc loc, index_t a, index_t b, environment_position* obj) {
@@ -138,6 +141,13 @@ void init_memory_request(object_loc loc, memory_size requested, object* call, me
     init_object(loc, type_memory_request, (object*)obj);
     obj->requested = requested;
     obj->call = call;
+}
+
+void init_lambda(object_loc loc, object* parameters, object* environment, object* body, lambda* obj) {
+    init_object(loc, type_lambda, (object*)obj);
+    obj->parameters = parameters;
+    obj->environment = environment;
+    obj->body = body;
 }
 
 void init_procedure(object_loc loc, char* name, procedure_signature* proc, primitive_proc* obj) {
@@ -158,21 +168,27 @@ void init_syntax(object_loc loc, syntax_type type, primitive_syntax* obj) {
     obj->type = type;
 }
 
-void init_transform_table(object_loc loc, phase_type phase, transform_table* obj) {
+void init_transform_table(object_loc loc, char* name, transform_table* obj) {
     init_object(loc, type_transform_table, (object*)obj);
-    obj->phase = phase;
+    obj->name = name;
 }
 
-void init_procedure_call(object_loc loc, object* proc, object* arguments, object* continuation, proc_call* obj) {
+void init_procedure_call(object_loc loc, object* proc, object* arguments, object* continuation, object* on_error, proc_call* obj) {
     init_object(loc, type_proc_call, (object*)obj);
     obj->proc = proc;
     obj->arguments = arguments;
     obj->continuation = continuation;
+    obj->on_error = on_error;
+}
+
+void init_cont_insert_at(object_loc loc, index_t insertion, object* call, continuation* obj) {
+    init_object(loc, type_continuation, (object*)obj);
+    obj->insertion = insertion;
+    obj->call = call;
 }
 
 void init_cont(object_loc loc, object* call, continuation* obj) {
-    init_object(loc, type_continuation, (object*)obj);
-    obj->call = call;
+    init_cont_insert_at(loc, 0, call, obj);
 }
 
 void init_cont_call(object_loc loc, object* continuation, object* value, continuation_call* obj) {
@@ -185,13 +201,6 @@ void init_error(object_loc loc, object* continuation, object* message, error* ob
     init_object(loc, type_error, (object*)obj);
     obj->continuation = continuation;
     obj->message = message;
-}
-
-void init_lambda(object_loc loc, object* environment, object* parameters, object* body, lambda* obj) {
-    init_object(loc, type_lambda, (object*)obj);
-    obj->environment = environment;
-    obj->parameters = parameters;
-    obj->body = body;
 }
 
 void init_file_stream(object_loc loc, FILE* file, file_stream* obj) {

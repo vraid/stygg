@@ -13,19 +13,34 @@
 #include "object/size.h"
 #include "primitives/sorting.h"
 
-#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
 hash_lookup_result hash_lookup(defs* def, hash_table* table, object* key) {
+    if (table->element_count == 0) {
+        hash_lookup_result result = {0, 0, 0};
+        return result;
+    }
+    else {
+        object* keys = array_nth(0, table->arrays);
+        uint32_t hash = object_hash(def, key) >> table->shift;
+        object* bucket = array_nth(hash, keys);
+        index_t length = array_length(bucket);
+        index_t index = (length == 0) ? 0 : array_element_index(def, bucket, key);
+        char found = (index < length);
+        hash_lookup_result result = {found, hash, found ? index : length};
+        return result;
+    }
+}
+
+object* hash_get(hash_table* table, hash_lookup_result lookup) {
     capture_2(table->arrays, keys, values);
-    uint32_t hash = object_hash(key) >> table->shift;
-    object* bucket = array_nth(hash, keys);
-    index_t length = array_length(bucket);
-    index_t index = (length == 0) ? 0 : array_element_index(def, bucket, key);
-    char found = (index < length);
-    hash_lookup_result result = {found, hash, found ? index : length};
-    return result;
+    return array_nth(lookup.index, array_nth(lookup.bucket, values));
+}
+
+object* hash_get_fallback(hash_table* table, object* fallback, hash_lookup_result lookup) {
+    capture_2(table->arrays, keys, values);
+    return lookup.found ? array_nth(lookup.index, array_nth(lookup.bucket, values)) : fallback;
 }
 
 static uint infer_shift(index_t element_count) {
@@ -63,7 +78,7 @@ memory_size hash_table_memory_size(index_t array_count, index_t element_count) {
     return result;
 }
 
-static index_t* alloc_index_array(memory_space* space, index_t length) {
+static index_t* alloc_raw_index_array(memory_space* space, index_t length) {
     index_t* result = (index_t*)(space->begin + space->used);
     bytecount size = length * sizeof(index_t); 
     space->used += size;
@@ -89,12 +104,12 @@ static object* uncompressed_hash_table_from_arrays(memory_space* main, memory_sp
     uint shift = infer_shift(total_count);
     index_t hash_size = shift_to_hash_size(shift);
 
-    index_t* element_count = alloc_index_array(reserve, hash_size);
-    index_t* hashes = alloc_index_array(reserve, total_count);
+    index_t* element_count = alloc_raw_index_array(reserve, hash_size);
+    index_t* hashes = alloc_raw_index_array(reserve, total_count);
 
     object** key_data = array_data(keys);
     for (index_t n = 0; n < total_count; n++) {
-        uint32_t hash = object_hash(key_data[n]) >> shift;
+        uint32_t hash = object_hash(def, key_data[n]) >> shift;
         hashes[n] = hash;
         element_count[hash] += 1;
     }
@@ -112,7 +127,7 @@ static object* uncompressed_hash_table_from_arrays(memory_space* main, memory_sp
         }
     }
 
-    index_t* offsets = alloc_index_array(reserve, hash_size);
+    index_t* offsets = alloc_raw_index_array(reserve, hash_size);
     for (index_t k = 0; k < array_count; k++) {
         memset(offsets, 0, hash_size * sizeof(index_t));
         object** target = array_data(array_nth(k, target_arrs));

@@ -9,8 +9,7 @@ int main(int argc, char** argv) {
 
     definitions definitions;
     init_definitions(&definitions);
-
-    /*
+    defs* def = (defs*)&definitions;
 
     memory_space stackspace = empty_memory_space();
     memory_space* stack = &stackspace;
@@ -20,42 +19,45 @@ int main(int argc, char** argv) {
     memory_space* reserve = &reservespace;
     bytecount mb = 1024*1024;
     realloc_memory_space(stack, loc_stack, mb);
+    stack->buffer = 128 * 1024;
     realloc_memory_space(heap, loc_heap, 16 * mb);
     realloc_memory_space(reserve, loc_heap, 16 * mb);
-    memory_traverse* traverse_table[type_count];
-    init_traversal_table(traverse_table);
-    object* mutations = empty_list_obj(def);
-    bytecount default_stack_req = 512;
-    memory_size default_memory_req = {default_stack_req, 0, 0};
+    memory_traverse* transform_table[type_count];
+    init_traversal_table(transform_table);
+    bytecount default_proc_req = 512;
     memory_resize resize = {0, 0};
-    memory memory = {traverse_table, stack, heap, reserve, mutations, default_stack_req, default_memory_req, resize};
+    memory memory = {transform_table, stack, heap, reserve, default_proc_req, resize};
 
     printf("stack size: %llu\nheap size: %llu\n", stack->size, memory.heap->size);
 
-    object* env = alloc_default_environment(stack, def);
+    object* unreachable = nothing_obj(def);
+    object* bindings = nothing_obj(def);
+    {
+        object* return_cont = alloc_cont_proc_call(stack, terminate_obj(def), empty_array_obj(def), unreachable, unreachable);
+        object* binding_call = alloc_default_bindings(stack, reserve, def, return_cont, unreachable);
+        object** root = &binding_call;
+        main_loop(&memory, def, root);
+        bindings = to_terminate(*root)->value;
+    }
+    object* env_values = empty_array_obj(def);
+    object* env_shape = alloc_array_2(stack, alloc_index(stack, -1), alloc_index(stack, 0));
+
     object* read_table = alloc_default_read_table(stack, def);
     
-    object* end_call = alloc_proc_call(stack, call_discarding_obj(def), alloc_array_2(stack, terminate_obj(def), alloc_array_1(stack, nothing_obj(def))), nothing_obj(def));
-    object* end_cont = alloc_cont(stack, end_call);
+    object* end_cont = alloc_cont_proc_call_discarding(stack, def, terminate_obj(def), alloc_array_1(stack, nothing_obj(def)), unreachable, unreachable);
+    object* on_error = alloc_cont_proc_call(stack, print_obj(def), alloc_array_1(stack, stdout_obj(def)), end_cont, end_cont);
+    object* print_cont = alloc_cont_proc_call(stack, print_obj(def), alloc_array_1(stack, stdout_obj(def)), end_cont, on_error);
+    object* typecheck_cont = alloc_cont_proc_call(stack, typecheck_return_type_obj(def), alloc_array_1(stack, env_values), print_cont, on_error);
+    object* normalise_cont = alloc_cont_proc_call(stack, transform_expression_obj(def), alloc_array_2(stack, alloc_array_2(stack, bindings, env_shape), normalise_transform_table_obj(def)), typecheck_cont, on_error);
 
-    object* print_call = alloc_proc_call(stack, print_obj(def), alloc_array_1(stack, stdout_obj(def)), end_cont);
-    object* print_cont = alloc_cont(stack, print_call);
-
-    object* phase_cont = print_cont;
-    phase_type phases[2] = {phase_typecheck, phase_normal};
-    for (int n = 0; n < 2; n++) {
-        object* phase_call = alloc_proc_call(stack, traverse_expression_obj(def), alloc_array_2(stack, env, transform_table_obj(def, phases[n])), phase_cont);
-        phase_cont = alloc_cont(stack, phase_call);
-    }
-
-    object* read_call = alloc_proc_call(stack, read_obj(def), alloc_array_2(stack, stdin_obj(def), read_table), phase_cont);
+    object* read_call = alloc_proc_call(stack, read_obj(def), alloc_array_2(stack, stdin_obj(def), read_table), normalise_cont, on_error);
+    object** root = &read_call;
 
     printf("used stack: %llu\n", stack->used);
-    printf("start\n");
 
-    return_code result = main_loop(&memory, def, &read_call);
+    object* result = main_loop(&memory, def, root);
+    printf("\n");
 
-   	fprintf(stdout, "\ndone: %i\n", result);
-    */
+   	fprintf(stdout, "\ndone: %i\n", to_terminate(result)->return_code);
     return 0;
 }

@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 bytecount expression_size();
+bytecount typesystem_expression_size();
 bytecount read_entry_size();
 bytecount read_table_size();
 bytecount boolean_size();
@@ -20,7 +21,7 @@ bytecount list_size();
 bytecount hash_table_size();
 bytecount assoc_size();
 bytecount set_size();
-bytecount environment_size();
+bytecount index_array_size(index_t length);
 bytecount environment_position_size();
 bytecount memory_request_size();
 bytecount proc_size();

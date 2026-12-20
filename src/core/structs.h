@@ -2,7 +2,6 @@
 #define GUARD_CORE_STRUCTS
 
 #include "core/objects.h"
-#include "core/syntax.h"
 #include "core/typedef.h"
 #include "core/types.h"
 
@@ -20,6 +19,7 @@ typedef struct context {
     object* call;
     object* args;
     object* cont;
+    object* on_error;
 } context;
 
 typedef int (compare_func)(defs*, object*, object*);
@@ -57,8 +57,7 @@ typedef struct string_type {
 
 typedef struct symbol_type {
     object object;
-    char unique;
-    object* name;
+    index_t length;
 } symbol_type;
 
 typedef struct empty_list_type {
@@ -111,11 +110,10 @@ typedef struct assoc_type {
     object* table;
 } assoc_type;
 
-typedef struct environment {
+typedef struct index_array {
     object object;
-    object* values;
-    object* bindings;
-} environment;
+    index_t length;
+} index_array;
 
 typedef struct environment_position {
     object object;
@@ -128,6 +126,13 @@ typedef struct memory_request {
     memory_size requested;
     object* call;
 } memory_request;
+
+typedef struct lambda {
+    object object;
+    object* parameters;
+    object* environment;
+    object* body;
+} lambda;
 
 typedef struct primitive_proc {
     object object;
@@ -149,7 +154,7 @@ typedef struct primitive_syntax {
 
 typedef struct transform_table {
     object object;
-    phase_type phase;
+    char* name;
     object* syntax[syntax_count];
 } transform_table;
 
@@ -158,10 +163,12 @@ typedef struct proc_call {
     object* proc;
     object* arguments;
     object* continuation;
+    object* on_error;
 } proc_call;
 
 typedef struct continuation {
     object object;
+    index_t insertion;
     object* call;
 } continuation;
 
@@ -176,13 +183,6 @@ typedef struct error {
     object* continuation;
     object* message;
 } error;
-
-typedef struct lambda {
-    object object;
-    object* environment;
-    object* parameters;
-    object* body;
-} lambda;
 
 typedef struct file_stream {
     object object;

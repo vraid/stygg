@@ -1,5 +1,6 @@
 #include "array.h"
 
+#include "algorithms/merge-sort.h"
 #include "collection/types.h"
 #include "core/definitions.h"
 #include "core/objects.h"
@@ -97,4 +98,50 @@ object* array_transpose(memory_space* space, object* array) {
         }
     }
     return transposed;
+}
+
+void array_sort_mutate(memory_space* space, defs* def, object* arr) {
+    index_t length = array_length(arr);
+
+    if (length > 1) {
+        char* begin = space->begin;
+        char* offsets = begin + (length * sizeof(object*));
+
+        merge_sort_input input = {array_data(arr), (object**)begin};
+        merge_sort(def, length, &input, (index_t*)offsets);
+    }
+}
+
+void remove_adjacent_duplicates_mutate(defs* def, uint array_count, object** arrays) {
+    object* first = arrays[0];
+    index_t length = array_length(first);
+    object** data = array_data(first);
+    if (length > 1) {
+        index_t new_length = length;
+        index_t prev = 0;
+        for (index_t next = prev+1; next < length; next++) {
+            if (compare(def, data[prev], data[next])) {
+                if (next > prev+1) {
+                    for (uint n = 0; n < array_count; n++) {
+                        object** d = array_data(arrays[n]);
+                        for (index_t k = 0; k < next-prev-1; k++) {
+                            d[prev+k+1] = d[next+k];
+                        }
+                    }
+                }
+                prev++;
+            }
+            else {
+                new_length--;
+            }
+        }
+        for (uint n = 0; n < array_count; n++) {
+            to_array(arrays[n])->length = new_length;
+        }
+    }
+}
+
+void remove_adjacent_duplicates_mutate_single(defs* def, object* array) {
+    object* arrays[1] = {array};
+    remove_adjacent_duplicates_mutate(def, 1, arrays);
 }

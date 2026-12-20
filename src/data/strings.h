@@ -2,8 +2,9 @@
 #define GUARD_DATA_STRINGS
 
 #include "core/objects.h"
+#include "core/typedef.h"
 
-unsigned long string_length(object* obj);
+index_t string_length(object* obj);
 char* string_value(object* obj);
 
 #endif

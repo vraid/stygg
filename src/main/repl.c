@@ -9,13 +9,12 @@
 
 static object* repl_loop(procmem* mem, defs* def, context* context) {
     memory_space* main = mem->main;
-
-//    printf("main remaining: %llu\n", main->size - main->used);
+    object* on_error = context->on_error;
 
     object* nothing = nothing_obj(def);
-    object* loop_call = alloc_cont_proc_call_discarding(main, def, repl_loop_obj(def), nothing, context->cont);
-    object* eval_call = alloc_cont_proc_call_discarding(main, def, repl_eval_obj(def), alloc_list(main, nothing, nothing), loop_call);
-    return alloc_proc_call(main, repl_print_obj(def), alloc_list(main, nothing, nothing), eval_call);
+    object* loop_call = alloc_cont_proc_call_discarding(main, def, repl_loop_obj(def), nothing, context->cont, on_error);
+    object* eval_call = alloc_cont_proc_call_discarding(main, def, repl_eval_obj(def), alloc_list(main, nothing, nothing), loop_call, on_error);
+    return alloc_proc_call(main, repl_print_obj(def), alloc_list(main, nothing, nothing), eval_call, on_error);
 }
 
 static object* repl_read(procmem* mem, defs* def, context* context) {
