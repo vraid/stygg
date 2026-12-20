@@ -50,6 +50,7 @@ static object* lambda_normalise_proc(procmem* mem, defs* def, context* context) 
 
     object* names = empty_list_obj(def);
     index_t param_count = sequence_length(parameters);
+    object* new_env = env;
     if (param_count > 0) {
         sequence_split split = alloc_sequence_split(reserve, def, parameters);
         while (1) {
@@ -69,32 +70,32 @@ static object* lambda_normalise_proc(procmem* mem, defs* def, context* context) 
         if (to_hash_table(set_hash)->element_count < param_count) {
             return alloc_cont_call(main, on_error, alloc_string(main, "duplicate names in lambda parameters"));
         }
+
+        capture_2(env, bindings, shape);
+        capture_2(shape, height, width);
+
+        object* positions = alloc_array_uninitialised(main, param_count);
+        object** pos_data = array_data(positions);
+        for (index_t n = 0; n < param_count; n++) {
+            pos_data[n] = alloc_environment_position(main, index_value(height)+1, n);
+        }
+
+        hash_table* binding_hash = to_hash_table(to_assoc(bindings)->table);
+        index_t hash_elements = binding_hash->element_count;
+        object* hash_arrays = alloc_array_uninitialised(main, 2);
+        object** hash_data = array_data(hash_arrays);
+        object* param_arrs[2] = {names, positions};
+        for (size_t n = 0; n < 2; n++) {
+            hash_data[n] = alloc_array_uninitialised(main, param_count + hash_elements);
+            object** data = array_data(hash_data[n]);
+            copy_into(data, 0, param_arrs[n]);
+            copy_hash_table_data_into_array(data, param_count, array_nth(n, binding_hash->arrays));
+        }
+
+        object* new_bindings = alloc_assoc(main, hash_table_from_arrays(main, mem->reserve, def, hash_arrays));
+        object* new_shape = alloc_array_2(main, height + 1, alloc_index(main, param_count));
+        new_env = alloc_array_2(main, new_bindings, new_shape);
     }
-
-    capture_2(env, bindings, shape);
-    capture_2(shape, height, width);
-
-    object* positions = alloc_array_uninitialised(main, param_count);
-    object** pos_data = array_data(positions);
-    for (index_t n = 0; n < param_count; n++) {
-        pos_data[n] = alloc_environment_position(main, index_value(height)+1, n);
-    }
-
-    hash_table* binding_hash = to_hash_table(to_assoc(bindings)->table);
-    index_t hash_elements = binding_hash->element_count;
-    object* hash_arrays = alloc_array_uninitialised(main, 2);
-    object** hash_data = array_data(hash_arrays);
-    object* param_arrs[2] = {names, positions};
-    for (size_t n = 0; n < 2; n++) {
-        hash_data[n] = alloc_array_uninitialised(main, param_count + hash_elements);
-        object** data = array_data(hash_data[n]);
-        copy_into(data, 0, param_arrs[n]);
-        copy_hash_table_data_into_array(data, param_count, array_nth(n, binding_hash->arrays));
-    }
-
-    object* new_bindings = alloc_assoc(main, hash_table_from_arrays(main, mem->reserve, def, hash_arrays));
-    object* new_shape = alloc_array_2(main, height + 1, alloc_index(main, param_count));
-    object* new_env = alloc_array_2(main, new_bindings, new_shape);
 
     object* syntax_cont = alloc_cont_proc_call(main, lambda_normalise_return_obj(def), alloc_array_1(main, names), cont, on_error);
     return alloc_proc_call(main, transform_expression_obj(def), alloc_array_3(main, body, new_env, table), syntax_cont, on_error);
@@ -129,16 +130,20 @@ static object* lambda_typecheck_proc(procmem* mem, defs* def, context* context) 
 
     capture_2(expression_value(expr), parameter_arr, body);
     index_t param_count = sequence_length(parameter_arr);
-    object* parameters = alloc_array_uninitialised(main, param_count);
-    object** param_data = array_data(parameters);
-    for (index_t n = 0; n < param_count; n++) {
-        param_data[n] = alloc_type_variable_expr(main, nextvar);
-        nextvar = alloc_index(main, index_value(nextvar) + 1);
-    }
+    object* new_env = env;
+    object* parameters = empty_array_obj(def);
+    if (param_count > 0) {
+        parameters = alloc_array_uninitialised(main, param_count);
+        object** param_data = array_data(parameters);
+        for (index_t n = 0; n < param_count; n++) {
+            param_data[n] = alloc_type_variable_expr(main, nextvar);
+            nextvar = alloc_index(main, index_value(nextvar) + 1);
+        }
 
-    object* new_env = alloc_array_2(main,
-        extend_environment_scope(main, env, parameters),
-        env_subs);
+        new_env = alloc_array_2(main,
+            extend_environment_scope(main, env, parameters),
+            env_subs);
+    }
     
     object* make_cont = alloc_cont_proc_call(main, lambda_typecheck_make_obj(def), alloc_array_2(main, parameters, new_env), context->cont, on_error);
     return alloc_proc_call(main, typecheck_obj(def), alloc_array_3(main, body, nextvar, new_env), make_cont, on_error);

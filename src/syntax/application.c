@@ -16,35 +16,6 @@
 #include "object/casting.h"
 #include "object/init.h"
 
-static object* apply_call_proc(procmem* mem, defs* def, context* context) {
-    capture_3(context->args, seq, env, table);
-    memory_space* main = mem->main;
-    object* cont = context->cont;
-    object* on_error = context->on_error;
-
-    sequence_split split = alloc_sequence_split(main, def, seq);
-    object* func = split.first;
-    object* arguments = split.rest;
-    if (func->type == type_primitive_function) {
-        return alloc_proc_call(main, primitive_function_procedure(func), arguments, cont, on_error);
-    }
-    else if (func->type == type_lambda) {
-        index_t param_count = sequence_length(to_lambda(func)->parameters);
-        if (param_count != sequence_length(arguments)) {
-            return alloc_cont_call(main, on_error, alloc_string(main, "arity error"));
-        }
-        object* body = to_lambda(func)->body;
-        object* lambda_env = to_lambda(func)->environment;
-        object* scope = alloc_array_uninitialised(main, param_count);
-        copy_into(array_data(scope), 0, arguments);
-        object* new_env = extend_environment_scope(main, lambda_env, scope);
-        return alloc_proc_call(main, transform_expression_obj(def), alloc_array_3(main, body, new_env, table), cont, on_error);
-    }
-    else {
-        return alloc_cont_call(main, on_error, alloc_string_2(main, "invalid application: ", type_name(func->type)));
-    }
-}
-
 static object* apply_normalise_proc(procmem* mem, defs* def, context* context) {
     capture_3(context->args, expr, env, table);
     memory_space* main = mem->main;
@@ -92,6 +63,38 @@ static object* apply_typecheck_proc(procmem* mem, defs* def, context* context) {
     
     object* next_cont = alloc_cont_proc_call(main, apply_typecheck_unify_obj(def), empty_list_obj(def), context->cont, on_error);
     return alloc_proc_call(main, type_inference_map_obj(def), alloc_array_3(main, values, nextvar, senv), next_cont, on_error);
+}
+
+static object* apply_call_proc(procmem* mem, defs* def, context* context) {
+    capture_3(context->args, seq, env, table);
+    memory_space* main = mem->main;
+    object* cont = context->cont;
+    object* on_error = context->on_error;
+
+    sequence_split split = alloc_sequence_split(main, def, seq);
+    object* func = split.first;
+    object* arguments = split.rest;
+    if (func->type == type_primitive_function) {
+        return alloc_proc_call(main, primitive_function_procedure(func), arguments, cont, on_error);
+    }
+    else if (func->type == type_lambda) {
+        index_t param_count = sequence_length(to_lambda(func)->parameters);
+        if (param_count != sequence_length(arguments)) {
+            return alloc_cont_call(main, on_error, alloc_string(main, "arity error"));
+        }
+        object* body = to_lambda(func)->body;
+        object* lambda_env = to_lambda(func)->environment;
+        object* new_env = env;
+        if (param_count > 0) {
+            object* scope = alloc_array_uninitialised(main, param_count);
+            copy_into(array_data(scope), 0, arguments);
+            new_env = extend_environment_scope(main, lambda_env, scope);
+        }
+        return alloc_proc_call(main, transform_expression_obj(def), alloc_array_3(main, body, new_env, table), cont, on_error);
+    }
+    else {
+        return alloc_cont_call(main, on_error, alloc_string_2(main, "invalid application: ", type_name(func->type)));
+    }
 }
 
 static object* apply_eval_proc(procmem* mem, defs* def, context* context) {
